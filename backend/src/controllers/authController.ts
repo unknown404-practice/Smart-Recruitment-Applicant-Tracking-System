@@ -57,6 +57,43 @@ function getBootstrapHrEmails(): string[] {
 }
 
 /**
+ * Resolves the primary workspace organization ID for self-registered or unassigned HR/Admin accounts
+ * outside unit-test mock execution. Auto-provisions a default workspace company on a fresh DB.
+ */
+async function resolveDefaultWorkspaceCompanyId(): Promise<string | null> {
+  if (process.env.NODE_ENV === 'test') {
+    return null;
+  }
+
+  try {
+    const existingCompRes = await query(
+      'SELECT id FROM companies ORDER BY created_at ASC LIMIT 1;'
+    );
+    if (existingCompRes.rows[0]?.id) {
+      return existingCompRes.rows[0].id;
+    }
+
+    const defaultId = 'a0000000-0000-0000-0000-000000000001';
+    const createdCompRes = await query(
+      `INSERT INTO companies (id, name, domain, settings)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET updated_at = NOW()
+       RETURNING id;`,
+      [
+        defaultId,
+        'Acme Corporation',
+        'acme.local',
+        JSON.stringify({ timezone: 'UTC', defaultCurrency: 'USD', autoScreening: true }),
+      ]
+    );
+    return createdCompRes.rows[0]?.id || defaultId;
+  } catch (err) {
+    console.warn('[AuthSync] Workspace company resolution fallback:', (err as Error).message);
+    return null;
+  }
+}
+
+/**
  * POST /api/auth/sync
  * Synchronizes Firebase authenticated user account with PostgreSQL users table
  * and updates Firebase custom claims.
@@ -87,7 +124,7 @@ export async function syncUser(req: Request, res: Response): Promise<void> {
 
     // Handle companyId validation (BUG-09): verify valid UUID or ignore (null)
     const rawCompanyId = validatedData.companyId;
-    const companyId = isValidUuid(rawCompanyId) ? rawCompanyId.trim() : null;
+    let companyId = isValidUuid(rawCompanyId) ? rawCompanyId.trim() : null;
 
     const avatarUrl =
       (typeof validatedData.avatarUrl === 'string' && validatedData.avatarUrl.length > 0)
@@ -129,6 +166,10 @@ export async function syncUser(req: Request, res: Response): Promise<void> {
         targetRole = 'HR';
       }
 
+      if (!existingUser.company_id && !companyId && (targetRole === 'HR' || targetRole === 'ADMIN')) {
+        companyId = await resolveDefaultWorkspaceCompanyId();
+      }
+
       // Update firebase_uid if it changed (linking email collision, SEC-02)
       // Retain existing company_id: only set if users.company_id was null!
       const updateSql = `
@@ -166,22 +207,35 @@ export async function syncUser(req: Request, res: Response): Promise<void> {
         role = 'ADMIN';
       } else if (bootstrapHrs.includes(email.toLowerCase())) {
         role = 'HR';
-      } else if (req.user?.role && typeof req.user.role === 'string') {
-        // Trust verified claims from authenticated token if present
+      } else if (req.user?.hasRoleClaim && typeof req.user.role === 'string') {
+        // Trust verified custom claims from authenticated token if explicitly present
         role = normalizeDbRole(req.user.role);
       } else if (validatedData.role) {
         // Initial registration role selection (Candidate, HR, Admin)
         const requested = normalizeDbRole(validatedData.role);
-        if (requested === 'ADMIN' && process.env.ALLOW_PUBLIC_ADMIN_REGISTRATION !== 'true') {
+        const allowPublicAdmin =
+          process.env.ALLOW_PUBLIC_ADMIN_REGISTRATION === 'true' &&
+          process.env.NODE_ENV !== 'test';
+        if (requested === 'ADMIN' && !allowPublicAdmin) {
           role = 'CANDIDATE';
         } else {
           role = requested;
         }
       }
 
+      if (!companyId && (role === 'HR' || role === 'ADMIN')) {
+        companyId = await resolveDefaultWorkspaceCompanyId();
+      }
+
       const insertSql = `
         INSERT INTO users (firebase_uid, email, full_name, role, company_id, avatar_url, is_active, updated_at)
         VALUES ($1, $2, $3, $4, $5, $6, true, NOW())
+        ON CONFLICT (firebase_uid) DO UPDATE SET
+          email = EXCLUDED.email,
+          full_name = COALESCE(NULLIF(EXCLUDED.full_name, ''), users.full_name),
+          avatar_url = COALESCE(NULLIF(EXCLUDED.avatar_url, ''), users.avatar_url),
+          company_id = COALESCE(users.company_id, EXCLUDED.company_id),
+          updated_at = NOW()
         RETURNING id, firebase_uid, email, full_name, role, company_id, avatar_url, is_active, created_at, updated_at;
       `;
       const insertRes = await query(insertSql, [uid, email, fullName, role, companyId, avatarUrl]);

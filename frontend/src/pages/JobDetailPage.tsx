@@ -28,8 +28,9 @@ export const JobDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const toast = useToast();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const isAuthenticated = !!user;
+  const isCandidate = role.toUpperCase() === 'CANDIDATE';
 
   const [job, setJob] = useState<JobRecord | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -61,24 +62,35 @@ export const JobDetailPage: React.FC = () => {
 
     fetchJobDetail();
 
-    // Check if user has already applied for this job
-    try {
-      const stored = localStorage.getItem(STORAGE_APPLICATIONS_KEY);
-      if (stored && id) {
-        const list = JSON.parse(stored);
-        const already = list.some((item: any) => item.jobId === id);
-        if (already && isMounted) {
-          setHasApplied(true);
-        }
-      }
-    } catch {
-      // ignore parse errors
+    if (isAuthenticated && isCandidate && id) {
+      apiClient
+        .get('/applications/me')
+        .then((res) => {
+          if (isMounted && Array.isArray(res.data?.applications)) {
+            const already = res.data.applications.some((item: any) => item.jobId === id);
+            setHasApplied(already);
+          }
+        })
+        .catch(() => {
+          // Fallback to user-scoped local cache
+          try {
+            const stored = localStorage.getItem(`${STORAGE_APPLICATIONS_KEY}_${user?.uid || 'guest'}`);
+            if (stored && isMounted) {
+              const list = JSON.parse(stored);
+              setHasApplied(Array.isArray(list) && list.some((item: any) => item.jobId === id));
+            }
+          } catch {
+            // ignore
+          }
+        });
+    } else if (isMounted) {
+      setHasApplied(false);
     }
 
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, isAuthenticated, isCandidate, user?.uid]);
 
   const handleShare = () => {
     if (navigator.clipboard) {
@@ -91,6 +103,8 @@ export const JobDetailPage: React.FC = () => {
     if (!isAuthenticated) {
       toast.info('Please sign in or create an account to submit your application.', 'Candidate Portal');
       navigate(ROUTES.LOGIN);
+    } else if (!isCandidate) {
+      toast.info(`Signed in as ${role}. Use a Candidate account to apply for positions.`, 'Candidate Account Required');
     } else if (hasApplied) {
       toast.info('You have already submitted an application for this position.', 'Already Applied');
       navigate(ROUTES.CANDIDATE);

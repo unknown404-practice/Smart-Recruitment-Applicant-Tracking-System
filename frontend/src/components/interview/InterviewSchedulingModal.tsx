@@ -19,6 +19,13 @@ export interface CandidateOption {
   jobId?: string;
 }
 
+export interface InterviewerOption {
+  id?: string;
+  name: string;
+  role?: string;
+  email: string;
+}
+
 export interface InterviewSchedulingModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -26,6 +33,7 @@ export interface InterviewSchedulingModalProps {
   initialCandidate?: CandidateOption | null;
   existingInterviews?: InterviewEvent[];
   availableCandidates?: CandidateOption[];
+  availableInterviewers?: InterviewerOption[];
 }
 
 const DEFAULT_CANDIDATES: CandidateOption[] = [
@@ -81,16 +89,22 @@ export const InterviewSchedulingModal: React.FC<InterviewSchedulingModalProps> =
   initialCandidate = null,
   existingInterviews = [],
   availableCandidates = DEFAULT_CANDIDATES,
+  availableInterviewers,
 }) => {
+  const interviewerChoices =
+    availableInterviewers && availableInterviewers.length > 0
+      ? availableInterviewers
+      : AVAILABLE_INTERVIEWERS;
+
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>(
     initialCandidate?.id || availableCandidates[0]?.id || ''
   );
   const [roundType, setRoundType] = useState<InterviewRoundType>('TECHNICAL');
   const [roundTitle, setRoundTitle] = useState<string>('Technical System Design & Architecture');
-  const [date, setDate] = useState<string>('2026-11-14');
+  const [date, setDate] = useState<string>(() => new Date(Date.now() + 86400000).toISOString().split('T')[0]);
   const [startTime, setStartTime] = useState<string>('14:00');
   const [endTime, setEndTime] = useState<string>('15:00');
-  const [interviewerName, setInterviewerName] = useState<string>(AVAILABLE_INTERVIEWERS[0].name);
+  const [interviewerName, setInterviewerName] = useState<string>(interviewerChoices[0]?.name || '');
   const [meetingLink, setMeetingLink] = useState<string>(
     'https://meet.smart-ats.internal/room/int-' + Math.random().toString(36).substr(2, 7)
   );
@@ -107,12 +121,26 @@ export const InterviewSchedulingModal: React.FC<InterviewSchedulingModalProps> =
   const firstFocusableRef = useRef<HTMLButtonElement>(null);
   const previousActiveElement = useRef<Element | null>(null);
 
-  // Sync initial candidate if passed
+  // Sync initial or asynchronously loaded candidates & interviewers
   useEffect(() => {
     if (initialCandidate) {
       setSelectedCandidateId(initialCandidate.id);
+    } else if (
+      availableCandidates.length > 0 &&
+      !availableCandidates.some((c) => c.id === selectedCandidateId)
+    ) {
+      setSelectedCandidateId(availableCandidates[0].id);
     }
-  }, [initialCandidate]);
+  }, [initialCandidate, availableCandidates, selectedCandidateId]);
+
+  useEffect(() => {
+    if (
+      interviewerChoices.length > 0 &&
+      !interviewerChoices.some((i) => i.name === interviewerName)
+    ) {
+      setInterviewerName(interviewerChoices[0].name);
+    }
+  }, [interviewerChoices, interviewerName]);
 
   // Capture-phase Escape key dismissal for accessibility
   useEffect(() => {
@@ -266,11 +294,12 @@ export const InterviewSchedulingModal: React.FC<InterviewSchedulingModalProps> =
       setIsSubmitting(true);
       setAriaAnnouncement('Scheduling interview session...');
 
-      const selectedInterviewerObj = AVAILABLE_INTERVIEWERS.find(
+      const selectedInterviewerObj = interviewerChoices.find(
         (i) => i.name === interviewerName
       );
 
       await onSchedule({
+        applicationId: chosenCandidate.id,
         candidateId: chosenCandidate.id,
         candidateName: chosenCandidate.name,
         candidateRole: chosenCandidate.role,
@@ -284,7 +313,8 @@ export const InterviewSchedulingModal: React.FC<InterviewSchedulingModalProps> =
         locationOrLink: meetingLink.trim(),
         status: 'SCHEDULED',
         interviewer: interviewerName,
-        interviewerRole: selectedInterviewerObj?.role || 'Lead Evaluator',
+        interviewerId: (selectedInterviewerObj as InterviewerOption | undefined)?.id,
+        interviewerRole: (selectedInterviewerObj as InterviewerOption | undefined)?.role || 'Lead Evaluator',
         interviewerEmail: selectedInterviewerObj?.email,
         notes: notes.trim(),
         createdAt: new Date().toISOString(),
@@ -496,9 +526,9 @@ export const InterviewSchedulingModal: React.FC<InterviewSchedulingModalProps> =
                 onChange={(e) => setInterviewerName(e.target.value)}
                 className="w-full text-xs font-medium p-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white"
               >
-                {AVAILABLE_INTERVIEWERS.map((int) => (
-                  <option key={int.name} value={int.name}>
-                    {int.name} — {int.role}
+                {interviewerChoices.map((int) => (
+                  <option key={int.email || int.name} value={int.name}>
+                    {int.name}{int.role ? ` — ${int.role}` : ''}
                   </option>
                 ))}
               </select>

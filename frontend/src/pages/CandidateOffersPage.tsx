@@ -22,7 +22,7 @@ import { Link } from 'react-router-dom';
 import { ROUTES } from '../constants/routes';
 
 export const CandidateOffersPage: React.FC = () => {
-  const { dbUser, user } = useAuth();
+  const { dbUser, user, loading: authLoading } = useAuth();
   const { success, error, info } = useToast();
 
   const [offers, setOffers] = useState<CandidateOffer[]>([]);
@@ -40,6 +40,7 @@ export const CandidateOffersPage: React.FC = () => {
   const candidateName = dbUser?.full_name || user?.displayName || 'Candidate';
 
   const loadData = async () => {
+    if (authLoading || !user) return;
     setIsLoading(true);
     try {
       const [fetchedOffers, fetchedTaskData] = await Promise.all([
@@ -67,8 +68,14 @@ export const CandidateOffersPage: React.FC = () => {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!authLoading && user) {
+      loadData();
+    } else if (!authLoading && !user) {
+      setOffers([]);
+      setTasks([]);
+      setIsLoading(false);
+    }
+  }, [authLoading, user?.uid, dbUser?.role]);
 
   // Accept Offer Handler
   const handleAcceptOffer = async (offerId: string, signature: string) => {

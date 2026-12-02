@@ -5,6 +5,7 @@ export interface AuthenticatedUser {
   uid: string;
   email?: string;
   role: string;
+  hasRoleClaim?: boolean;
   companyId?: string | null;
   isActive?: boolean;
   [key: string]: unknown;
@@ -79,6 +80,7 @@ export async function authenticateFirebase(
       uid: decodedToken.uid,
       email: decodedToken.email,
       role: (decodedToken.role as string) || 'CANDIDATE',
+      hasRoleClaim: typeof decodedToken.role === 'string' && decodedToken.role.trim().length > 0,
       companyId: (decodedToken.companyId as string) || (decodedToken.company_id as string) || null,
       isActive: isUserActive,
     };

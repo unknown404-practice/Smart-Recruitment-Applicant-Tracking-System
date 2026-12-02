@@ -17,9 +17,16 @@ if (fs.existsSync(backendEnvPath)) {
  * and falls back to Service Account JSON or applicationDefault() for cloud environments.
  */
 const projectId = process.env.FIREBASE_PROJECT_ID || 'smart-ats-dev';
+const configuredServiceAccountPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH
+  ? path.resolve(process.env.FIREBASE_SERVICE_ACCOUNT_PATH)
+  : undefined;
+const hasServiceAccountFile = Boolean(
+  configuredServiceAccountPath && fs.existsSync(configuredServiceAccountPath)
+);
+const rawEmulatorEnv = process.env.FIREBASE_AUTH_EMULATOR_HOST?.trim();
 const emulatorHost =
-  process.env.FIREBASE_AUTH_EMULATOR_HOST ||
-  (process.env.NODE_ENV !== 'production' ? '127.0.0.1:9099' : undefined);
+  rawEmulatorEnv ||
+  (process.env.NODE_ENV !== 'production' && !hasServiceAccountFile ? '127.0.0.1:9099' : undefined);
 
 if (emulatorHost) {
   process.env.FIREBASE_AUTH_EMULATOR_HOST = emulatorHost;

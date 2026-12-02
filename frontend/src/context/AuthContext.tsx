@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
-import { User, onIdTokenChanged } from 'firebase/auth';
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { User, onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../config/firebaseClient';
 import {
   loginWithEmail,
@@ -28,9 +28,9 @@ export interface AuthContextType {
   role: string;
   loading: boolean;
   error: string | null;
-  signIn: (email: string, pass: string, role?: string) => Promise<void>;
-  signUp: (email: string, pass: string, fullName: string, role?: string) => Promise<void>;
-  signInWithGoogle: (role?: string) => Promise<void>;
+  signIn: (email: string, pass: string, role?: string) => Promise<DbUserProfile | null>;
+  signUp: (email: string, pass: string, fullName: string, role?: string) => Promise<DbUserProfile | null>;
+  signInWithGoogle: (role?: string) => Promise<DbUserProfile | null>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -38,13 +38,10 @@ export interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-function inferRoleFromEmail(email?: string | null): string | null {
-  if (!email) return null;
-  const lower = email.toLowerCase();
-  if (lower.startsWith('admin@') || lower.includes('admin')) return 'ADMIN';
-  if (lower.startsWith('hr@') || lower.includes('hr lead') || lower.includes('recruiter')) return 'HR';
-  return null;
-}
+// Module-level deduplication and pending intent map (immune to React StrictMode & Vite HMR remounts)
+const activeSyncPromises = new Map<string, Promise<DbUserProfile | null>>();
+const pendingIntentByEmail = new Map<string, { fullName?: string; role?: string }>();
+let manualAuthFlowDepth = 0;
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -53,19 +50,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // FE-05: Deduplication map for in-flight synchronization requests
-  const syncInProgressRef = useRef<Map<string, Promise<DbUserProfile | null>>>(new Map());
-  // Pending role ref to prevent onIdTokenChanged race condition during registration / login
-  const pendingRoleRef = useRef<{ fullName?: string; role?: string } | null>(null);
-
   const syncProfile = async (
     firebaseUser: User,
     extraData?: { fullName?: string; role?: string }
   ): Promise<DbUserProfile | null> => {
-    const effectiveRole = extraData?.role || pendingRoleRef.current?.role || undefined;
-    const effectiveFullName = extraData?.fullName || pendingRoleRef.current?.fullName || firebaseUser.displayName || undefined;
-    const syncKey = `${firebaseUser.uid}_${effectiveRole || ''}`;
-    const existingSync = syncInProgressRef.current.get(syncKey);
+    const emailKey = (firebaseUser.email || '').toLowerCase();
+    const pendingIntent = emailKey ? pendingIntentByEmail.get(emailKey) : undefined;
+    const effectiveRole = extraData?.role || pendingIntent?.role || undefined;
+    const effectiveFullName =
+      extraData?.fullName || pendingIntent?.fullName || firebaseUser.displayName || undefined;
+    const syncKey = firebaseUser.uid;
+
+    const existingSync = activeSyncPromises.get(syncKey);
     if (existingSync) {
       return existingSync;
     }
@@ -78,9 +74,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           avatarUrl: firebaseUser.photoURL || undefined,
         });
 
-        // FE-01 (CRITICAL): Force token refresh to capture newly assigned custom claims
+        // Force token refresh once to capture newly minted Firebase Custom Claims
         try {
           await firebaseUser.getIdToken(true);
+          const refreshedResult = await firebaseUser.getIdTokenResult();
+          const refreshedClaimRole = (refreshedResult.claims.role as string) || null;
+          if (refreshedClaimRole) {
+            setTokenRole(refreshedClaimRole.toUpperCase());
+          } else if (syncResult?.user?.role) {
+            setTokenRole(String(syncResult.user.role).toUpperCase());
+          }
         } catch (tokenErr) {
           console.warn('[AuthProvider] Forced token refresh warning:', tokenErr);
         }
@@ -91,8 +94,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
         return null;
       } catch (syncErr: any) {
+        if (syncErr?.response?.status === 403) {
+          // Account deactivated by administrator — sign out immediately and bubble clear error
+          const deactivatedMsg =
+            syncErr.response?.data?.message ||
+            syncErr.response?.data?.error?.message ||
+            'Your account has been deactivated by an administrator.';
+          await logoutUser().catch(() => {});
+          setUser(null);
+          setDbUser(null);
+          setTokenRole(null);
+          throw new Error(deactivatedMsg);
+        }
+
         console.warn('[AuthProvider] Sync warning:', syncErr.message);
-        // Attempt fallback fetch
         try {
           const fetched = await fetchCurrentUserProfile();
           if (fetched?.user) {
@@ -100,42 +115,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return fetched.user;
           }
         } catch {
-          // FE-06: Ensure synthetic fallback profile uses a valid UUID (not Firebase UID)
-          const inferredRole = inferRoleFromEmail(firebaseUser.email);
-          const resolvedFallbackRole = (effectiveRole as any) || tokenRole || inferredRole || 'CANDIDATE';
-          const isStaff = ['HR', 'ADMIN', 'RECRUITER', 'SUPER_ADMIN'].includes(resolvedFallbackRole);
-          const fallbackProfile: DbUserProfile = {
-            id: '00000000-0000-0000-0000-000000000000',
-            firebase_uid: firebaseUser.uid,
-            email: firebaseUser.email || '',
-            full_name: effectiveFullName || (isStaff ? 'Staff User' : 'ATS User'),
-            role: resolvedFallbackRole,
-            company_id: isStaff ? 'a0000000-0000-0000-0000-000000000001' : null,
-            avatar_url: firebaseUser.photoURL || null,
-            is_active: true,
-            created_at: new Date().toISOString(),
-          };
-          setDbUser(fallbackProfile);
-          return fallbackProfile;
+          // Propagate unavailable/rate-limit state instead of forging a fake client role
         }
-        return null;
+        throw syncErr;
       } finally {
-        syncInProgressRef.current.delete(syncKey);
-        if (pendingRoleRef.current?.role === effectiveRole) {
-          pendingRoleRef.current = null;
+        activeSyncPromises.delete(syncKey);
+        if (emailKey && pendingIntentByEmail.has(emailKey)) {
+          pendingIntentByEmail.delete(emailKey);
         }
       }
     })();
 
-    syncInProgressRef.current.set(syncKey, syncPromise);
+    activeSyncPromises.set(syncKey, syncPromise);
     return syncPromise;
   };
 
   useEffect(() => {
-    // Listen to token refresh, revocation, and sign-in/out transitions (Floor 23)
-    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
-      setUser(currentUser);
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
+        // Defer state/sync if signIn/signUp/signInWithGoogle owns the active registration/login flow
+        if (manualAuthFlowDepth > 0) {
+          return;
+        }
+        setUser(currentUser);
         try {
           const tokenRes = await currentUser.getIdTokenResult();
           const claimRole = (tokenRes.claims.role as string) || null;
@@ -145,8 +147,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         } catch {
           // ignore token parse errors
         }
-        await syncProfile(currentUser);
+        try {
+          await syncProfile(currentUser);
+          setError(null);
+        } catch (err: any) {
+          setError(err.message || 'Authentication session validation failed.');
+        }
       } else {
+        setUser(null);
         setDbUser(null);
         setTokenRole(null);
       }
@@ -156,20 +164,25 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => unsubscribe();
   }, []);
 
-  const signIn = async (email: string, pass: string, role?: string): Promise<void> => {
+  const signIn = async (email: string, pass: string, role?: string): Promise<DbUserProfile | null> => {
     setError(null);
     setLoading(true);
+    manualAuthFlowDepth += 1;
+    const emailKey = email.trim().toLowerCase();
+    if (role) {
+      pendingIntentByEmail.set(emailKey, { role });
+    }
     try {
-      if (role) {
-        pendingRoleRef.current = { role };
-      }
       const cred = await loginWithEmail(email, pass);
-      await syncProfile(cred.user, role ? { role } : undefined);
+      const synced = await syncProfile(cred.user, role ? { role } : undefined);
+      setUser(cred.user);
+      return synced;
     } catch (err: any) {
-      pendingRoleRef.current = null;
+      pendingIntentByEmail.delete(emailKey);
       setError(err.message || 'Failed to sign in');
       throw err;
     } finally {
+      manualAuthFlowDepth = Math.max(0, manualAuthFlowDepth - 1);
       setLoading(false);
     }
   };
@@ -179,36 +192,45 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     pass: string,
     fullName: string,
     role?: string
-  ): Promise<void> => {
+  ): Promise<DbUserProfile | null> => {
     setError(null);
     setLoading(true);
+    manualAuthFlowDepth += 1;
+    const emailKey = email.trim().toLowerCase();
+    pendingIntentByEmail.set(emailKey, { fullName, role });
     try {
-      pendingRoleRef.current = { fullName, role };
       const cred = await registerWithEmail(fullName, email, pass);
-      await syncProfile(cred.user, { fullName, role });
+      const synced = await syncProfile(cred.user, { fullName, role });
+      setUser(cred.user);
+      return synced;
     } catch (err: any) {
-      pendingRoleRef.current = null;
+      pendingIntentByEmail.delete(emailKey);
       setError(err.message || 'Failed to register account');
       throw err;
     } finally {
+      manualAuthFlowDepth = Math.max(0, manualAuthFlowDepth - 1);
       setLoading(false);
     }
   };
 
-  const signInWithGoogle = async (role?: string): Promise<void> => {
+  const signInWithGoogle = async (role?: string): Promise<DbUserProfile | null> => {
     setError(null);
     setLoading(true);
+    manualAuthFlowDepth += 1;
     try {
-      if (role) {
-        pendingRoleRef.current = { role };
-      }
       const cred = await loginWithGoogle();
-      await syncProfile(cred.user, { role });
+      const emailKey = (cred.user.email || '').toLowerCase();
+      if (emailKey && role) {
+        pendingIntentByEmail.set(emailKey, { role });
+      }
+      const synced = await syncProfile(cred.user, { role });
+      setUser(cred.user);
+      return synced;
     } catch (err: any) {
-      pendingRoleRef.current = null;
       setError(err.message || 'Google sign-in failed');
       throw err;
     } finally {
+      manualAuthFlowDepth = Math.max(0, manualAuthFlowDepth - 1);
       setLoading(false);
     }
   };
@@ -245,7 +267,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const role = dbUser?.role || tokenRole || inferRoleFromEmail(user?.email) || 'CANDIDATE';
+  const role = (dbUser?.role || tokenRole || 'CANDIDATE').toUpperCase();
 
   return (
     <AuthContext.Provider

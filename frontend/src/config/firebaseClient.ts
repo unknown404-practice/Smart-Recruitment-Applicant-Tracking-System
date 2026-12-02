@@ -20,13 +20,19 @@ export const firebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig
 // Initialize Firebase Auth
 export const auth: Auth = getAuth(firebaseApp);
 
-// Automatic local emulator connection in development
+// Universal Cloud Firebase vs Local Auth Emulator auto-detection
+const hasRealCloudConfig =
+  Boolean(import.meta.env.VITE_FIREBASE_API_KEY) &&
+  import.meta.env.VITE_FIREBASE_API_KEY !== 'mock-api-key-for-emulator';
+
 const useEmulator =
-  import.meta.env.VITE_USE_FIREBASE_EMULATOR !== 'false' &&
-  (import.meta.env.DEV || import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true');
+  import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true' ||
+  (import.meta.env.VITE_USE_FIREBASE_EMULATOR !== 'false' &&
+    import.meta.env.DEV &&
+    !hasRealCloudConfig);
 
 const emulatorHost = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST || 'localhost:9099';
-const emulatorUrl = `http://${emulatorHost}`;
+const emulatorUrl = emulatorHost.startsWith('http') ? emulatorHost : `http://${emulatorHost}`;
 
 let emulatorConnected = false;
 

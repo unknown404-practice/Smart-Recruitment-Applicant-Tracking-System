@@ -111,12 +111,27 @@ async function hasValidDocxArchive(buffer: Buffer): Promise<boolean> {
   }
 }
 
+function isPdfBuffer(buffer: Buffer): boolean {
+  const head = buffer.subarray(0, Math.min(buffer.length, 64));
+  let offset = 0;
+  if (head.length >= 3 && head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) {
+    offset = 3;
+  }
+  while (
+    offset < head.length &&
+    (head[offset] === 0x20 || head[offset] === 0x09 || head[offset] === 0x0a || head[offset] === 0x0d)
+  ) {
+    offset++;
+  }
+  return buffer.length >= offset + 5 && buffer.subarray(offset, offset + 5).toString('ascii') === '%PDF-';
+}
+
 async function hasValidFileContent(
   buffer: Buffer,
   mimeType: string
 ): Promise<boolean> {
   if (mimeType === 'application/pdf') {
-    return buffer.subarray(0, 5).toString() === '%PDF-';
+    return isPdfBuffer(buffer);
   }
 
   if (

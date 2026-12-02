@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Calendar as CalendarIcon,
   List as ListIcon,
@@ -6,6 +6,7 @@ import {
   Clock,
   User,
   ShieldCheck,
+  Loader2,
 } from 'lucide-react';
 import {
   InterviewEvent,
@@ -14,50 +15,66 @@ import {
   InterviewDetailModal,
 } from '../components/interview';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
+import { apiClient } from '../services/apiClient';
 
-// Candidate's own scheduled interviews
-const CANDIDATE_INTERVIEWS: InterviewEvent[] = [
-  {
-    id: 'int-cand-1',
-    candidateName: 'Alex Morgan',
-    candidateRole: 'Senior Full Stack Engineer',
-    jobTitle: 'Senior Full Stack Engineer',
-    title: 'Round 1: Technical System Design & Architecture',
+function mapApiInterviewToEvent(item: any): InterviewEvent {
+  return {
+    id: item.id,
+    applicationId: item.applicationId || item.application_id,
+    candidateId: item.candidate?.id || item.candidate_id,
+    candidateName: item.candidate?.fullName || item.candidate_name || 'Candidate',
+    candidateRole: item.job?.title || item.job_title || 'Applicant',
+    candidateEmail: item.candidate?.email || item.candidate_email,
+    jobTitle: item.job?.title || item.job_title || 'Open Role',
+    jobId: item.job?.id || item.job_id,
+    title: item.title || 'Interview Session',
     type: 'TECHNICAL',
-    scheduledStart: '2026-11-14T14:00:00Z',
-    scheduledEnd: '2026-11-14T15:00:00Z',
-    locationOrLink: 'https://meet.smart-ats.internal/room/int-alex-tech',
-    status: 'SCHEDULED',
-    rescheduleCount: 0,
-    interviewer: 'Ranadeep Saha',
-    interviewerRole: 'Engineering Director',
-    notes: 'Discussion of distributed system design, caching topologies, and live schema trade-offs. Please have a quiet environment with a working microphone.',
-  },
-  {
-    id: 'int-cand-2',
-    candidateName: 'Alex Morgan',
-    candidateRole: 'Senior Full Stack Engineer',
-    jobTitle: 'Senior Full Stack Engineer',
-    title: 'Screening Call: Career Background & Qualifications',
-    type: 'SCREENING',
-    scheduledStart: '2026-11-10T10:00:00Z',
-    scheduledEnd: '2026-11-10T10:45:00Z',
-    locationOrLink: 'https://meet.smart-ats.internal/room/int-alex-screen',
-    status: 'COMPLETED',
-    rescheduleCount: 0,
-    interviewer: 'Sarah Connor',
-    interviewerRole: 'Senior Technical Recruiter',
-    notes: 'Recruiter phone screening passed with recommendation to move to technical round.',
-  },
-];
+    scheduledStart: item.scheduledStart || item.scheduled_start,
+    scheduledEnd: item.scheduledEnd || item.scheduled_end,
+    locationOrLink: item.locationOrLink || item.location_or_link || '',
+    status: item.status || 'SCHEDULED',
+    rescheduleCount: Number(item.rescheduleCount ?? item.reschedule_count ?? 0),
+    interviewer: item.interviewer?.fullName || item.interviewer_name || 'Assigned Interviewer',
+    interviewerEmail: item.interviewer?.email,
+    notes: item.description || item.notes || '',
+  };
+}
 
 export const CandidateInterviewsPage: React.FC = () => {
+  const { user, dbUser, loading: authLoading } = useAuth();
   const { info } = useToast();
-  const [interviews] = useState<InterviewEvent[]>(CANDIDATE_INTERVIEWS);
+  const [interviews, setInterviews] = useState<InterviewEvent[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [layoutView, setLayoutView] = useState<'list' | 'calendar'>('list');
   const [selectedInterview, setSelectedInterview] = useState<InterviewEvent | null>(null);
 
-  const nextInterview = interviews.find((i) => i.status === 'SCHEDULED');
+  const fetchMyInterviews = useCallback(async () => {
+    if (authLoading || !user) {
+      return;
+    }
+    setLoading(true);
+    try {
+      const response = await apiClient.get('/interviews');
+      const rows = Array.isArray(response.data?.data) ? response.data.data : [];
+      setInterviews(rows.map(mapApiInterviewToEvent));
+    } catch {
+      setInterviews([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [authLoading, user]);
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      fetchMyInterviews();
+    } else if (!authLoading && !user) {
+      setInterviews([]);
+      setLoading(false);
+    }
+  }, [authLoading, user, dbUser?.role, fetchMyInterviews]);
+
+  const nextInterview = interviews.find((i) => i.status === 'SCHEDULED' || i.status === 'RESCHEDULED');
 
   return (
     <div className="space-y-6 animate-fadeIn pb-8">
@@ -169,7 +186,12 @@ export const CandidateInterviewsPage: React.FC = () => {
       )}
 
       {/* Main Layout View */}
-      {layoutView === 'list' ? (
+      {loading ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-12 flex flex-col items-center justify-center text-slate-500 gap-3">
+          <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+          <p className="text-sm font-medium">Loading your interview schedule...</p>
+        </div>
+      ) : layoutView === 'list' ? (
         <InterviewListView
           interviews={interviews}
           onSelectInterview={(inv) => setSelectedInterview(inv)}

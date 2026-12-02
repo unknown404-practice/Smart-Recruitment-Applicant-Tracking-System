@@ -22,6 +22,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { SkeletonTable } from '../../components/ui/Skeleton';
 import { apiClient } from '../../services/apiClient';
+import { useAuth } from '../../context/AuthContext';
 
 export interface JobRecord {
   id: string;
@@ -44,6 +45,7 @@ export interface JobRecord {
 }
 
 export const HrJobsPage: React.FC = () => {
+  const { user, dbUser, loading: authLoading } = useAuth();
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -74,6 +76,7 @@ export const HrJobsPage: React.FC = () => {
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const fetchJobs = async () => {
+    if (authLoading || !user) return;
     setLoading(true);
     try {
       const params: Record<string, string> = {};
@@ -82,53 +85,26 @@ export const HrJobsPage: React.FC = () => {
       if (departmentFilter) params.department = departmentFilter;
 
       const res = await apiClient.get('/jobs', { params });
-      if (res.data?.jobs) {
-        setJobs(res.data.jobs);
-      }
+      setJobs(Array.isArray(res.data?.jobs) ? res.data.jobs : []);
     } catch (err: any) {
-      console.warn('[HrJobsPage] Error loading jobs, using fallback dataset:', err.message);
-      setJobs([
-        {
-          id: 'b0000000-0000-0000-0000-000000000001',
-          company_id: 'a0000000-0000-0000-0000-000000000001',
-          company_name: 'Acme Corporation',
-          title: 'Senior Full Stack Engineer (TypeScript & React)',
-          description: 'Lead design and development of scalable ATS workflows, APIs, and micro-frontends.',
-          department: 'Engineering',
-          location: 'Remote, US / EU',
-          employment_type: 'Full-time',
-          salary_min: 130000,
-          salary_max: 175000,
-          status: 'PUBLISHED',
-          published_at: new Date().toISOString(),
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          id: 'b0000000-0000-0000-0000-000000000002',
-          company_id: 'a0000000-0000-0000-0000-000000000001',
-          company_name: 'Acme Corporation',
-          title: 'Cloud DevOps & Security Architect',
-          description: 'Architect hardened CI/CD pipelines, container orchestration, and cloud infrastructure.',
-          department: 'Infrastructure',
-          location: 'San Francisco, CA',
-          employment_type: 'Full-time',
-          salary_min: 140000,
-          salary_max: 185000,
-          status: 'DRAFT',
-          published_at: null,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      setJobs([]);
+      setNotification({
+        type: 'error',
+        message: err.response?.data?.error?.message || err.message || 'Unable to load job requisitions.',
+      });
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchJobs();
-  }, [statusFilter, departmentFilter]);
+    if (!authLoading && user) {
+      fetchJobs();
+    } else if (!authLoading && !user) {
+      setJobs([]);
+      setLoading(false);
+    }
+  }, [authLoading, user, dbUser?.role, dbUser?.company_id, statusFilter, departmentFilter]);
 
   const handleOpenCreateModal = () => {
     setEditingJob(null);

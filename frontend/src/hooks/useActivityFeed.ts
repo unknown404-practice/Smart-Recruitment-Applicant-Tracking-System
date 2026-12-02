@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '../services/apiClient';
+import { useAuth } from '../context/AuthContext';
 import { ActivityItem, ActivityPagination, ActivityFilterParams, ActivityResponse } from '../components/activity/types';
 
 interface UseActivityFeedOptions {
@@ -9,6 +10,7 @@ interface UseActivityFeedOptions {
 
 export function useActivityFeed(options: UseActivityFeedOptions = {}) {
   const { initialFilters = {}, autoFetch = true } = options;
+  const { user, dbUser, loading: authLoading } = useAuth();
 
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [pagination, setPagination] = useState<ActivityPagination>({
@@ -37,6 +39,9 @@ export function useActivityFeed(options: UseActivityFeedOptions = {}) {
 
   const fetchActivities = useCallback(
     async (overrideFilters?: ActivityFilterParams) => {
+      if (authLoading || !user) {
+        return;
+      }
       setLoading(true);
       setError(null);
 
@@ -79,7 +84,7 @@ export function useActivityFeed(options: UseActivityFeedOptions = {}) {
         }
       }
     },
-    [filters]
+    [filters, authLoading, user]
   );
 
   const setFilters = useCallback((newFilters: Partial<ActivityFilterParams>) => {
@@ -99,10 +104,13 @@ export function useActivityFeed(options: UseActivityFeedOptions = {}) {
   }, [fetchActivities]);
 
   useEffect(() => {
-    if (autoFetch) {
+    if (!authLoading && user && autoFetch) {
       fetchActivities();
+    } else if (!authLoading && !user) {
+      setActivities([]);
+      setLoading(false);
     }
-  }, [filters, autoFetch, fetchActivities]);
+  }, [authLoading, user, dbUser?.role, dbUser?.company_id, filters, autoFetch, fetchActivities]);
 
   return {
     activities,

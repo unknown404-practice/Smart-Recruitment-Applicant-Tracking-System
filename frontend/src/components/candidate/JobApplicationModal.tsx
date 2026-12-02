@@ -21,6 +21,7 @@ import { ResumeDocument } from './DocumentPreviewCard';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useApplications } from '../../hooks/useApplications';
+import { apiClient } from '../../services/apiClient';
 
 export interface JobSummaryInfo {
   id: string;
@@ -62,10 +63,11 @@ export interface JobApplicationModalProps {
   job: JobSummaryInfo;
   activeResume?: ResumeDocument | null;
   onApplicationSubmitted?: (application: SubmittedApplicationPayload) => void;
+  onResumeUploaded?: (resume: ResumeDocument) => void;
   className?: string;
 }
 
-const STORAGE_APPLICATIONS_KEY = 'smart_ats_candidate_applications';
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
   isOpen,
@@ -73,19 +75,26 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
   job,
   activeResume: initialActiveResume,
   onApplicationSubmitted,
+  onResumeUploaded,
 }) => {
-  const { user, dbUser } = useAuth();
+  const { user, dbUser, role } = useAuth();
   const toast = useToast();
-  const { submitting: isSubmitting, applyToJob } = useApplications(isOpen);
+  const isCandidate = role.toUpperCase() === 'CANDIDATE';
+  const { applications: existingApplications, submitting: isSubmitting, applyToJob } = useApplications(
+    isOpen && isCandidate
+  );
+  const storageApplicationsKey = `smart_ats_candidate_applications_${user?.uid || 'guest'}`;
 
   // Candidate Contact Details
   const [candidateName, setCandidateName] = useState('');
   const [candidateEmail, setCandidateEmail] = useState('');
-  const [candidatePhone, setCandidatePhone] = useState('+1 (555) 234-5678');
+  const [candidatePhone, setCandidatePhone] = useState('');
   const [portfolioUrl, setPortfolioUrl] = useState('');
 
   // Resume Review / Selection
-  const [selectedResume, setSelectedResume] = useState<ResumeDocument | null>(null);
+  const [masterResume, setMasterResume] = useState<ResumeDocument | null>(initialActiveResume || null);
+  const [selectedResume, setSelectedResume] = useState<ResumeDocument | null>(initialActiveResume || null);
+  const [isLoadingResume, setIsLoadingResume] = useState(false);
   const [isUploadingTailoredResume, setIsUploadingTailoredResume] = useState(false);
   const [tailoredResumeUploadProgress, setTailoredResumeUploadProgress] = useState(0);
   const [tailoredResumeError, setTailoredResumeError] = useState<string | null>(null);
@@ -103,103 +112,142 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
 
   // Initialize or reset form state whenever modal opens or activeResume changes
   useEffect(() => {
-    if (isOpen) {
-      setCandidateName(dbUser?.full_name || user?.displayName || 'Candidate');
-      setCandidateEmail(dbUser?.email || user?.email || '');
-      
-      // Default to initial resume or fallback mock master resume if not provided
-      if (initialActiveResume) {
-        setSelectedResume(initialActiveResume);
-      } else {
-        setSelectedResume({
-          id: 'res-master-001',
-          fileName: `${(dbUser?.full_name || 'Candidate').replace(/\s+/g, '_')}_Master_Resume.pdf`,
-          fileSize: 2457600,
-          mimeType: 'application/pdf',
-          uploadedAt: new Date().toISOString(),
-          status: 'ACTIVE',
-          atsScore: 96,
-          extractedSkills: ['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Tailwind CSS'],
-        });
-      }
+    if (!isOpen) return;
 
-      setIsSuccess(false);
-      setErrorMessage(null);
-      setIsUploadingTailoredResume(false);
-      setTailoredResumeUploadProgress(0);
-      setTailoredResumeError(null);
+    let cancelled = false;
+    setCandidateName(dbUser?.full_name || user?.displayName || 'Candidate');
+    setCandidateEmail(dbUser?.email || user?.email || '');
+    setIsSuccess(false);
+    setErrorMessage(null);
+    setIsUploadingTailoredResume(false);
+    setTailoredResumeUploadProgress(0);
+    setTailoredResumeError(null);
+
+    if (initialActiveResume) {
+      setMasterResume(initialActiveResume);
+      setSelectedResume(initialActiveResume);
+    } else {
+      setSelectedResume(null);
     }
-  }, [isOpen, initialActiveResume, dbUser, user]);
 
-  // Handle Tailored Resume Upload simulation & validation
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (isCandidate) {
+      setIsLoadingResume(!initialActiveResume);
+      apiClient
+        .get('/candidates/me')
+        .then((res) => {
+          if (cancelled) return;
+          const profile = res.data?.profile;
+          if (profile) {
+            if (profile.phone) setCandidatePhone(profile.phone);
+            const resolvedPortfolio =
+              profile.portfolioUrl || profile.githubUrl || profile.linkedinUrl || '';
+            if (resolvedPortfolio) setPortfolioUrl(resolvedPortfolio);
+
+            if (profile.resume?.id) {
+              const realResume: ResumeDocument = {
+                id: profile.resume.id,
+                fileName: profile.resume.fileName || 'Resume.pdf',
+                fileSize: Number(profile.resume.fileSizeBytes || 0),
+                mimeType: profile.resume.mimeType || 'application/pdf',
+                uploadedAt: profile.resume.createdAt || new Date().toISOString(),
+                status: 'VERIFIED',
+                sha256Hash: profile.resume.sha256Hash,
+              };
+              setMasterResume(realResume);
+              setSelectedResume((prev) => prev || realResume);
+            }
+          }
+        })
+        .catch(() => {
+          // Graceful handling if profile not yet synced
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoadingResume(false);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, initialActiveResume, dbUser, user, isCandidate]);
+
+  // Real Resume Upload against POST /api/candidates/me/resume
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     setTailoredResumeError(null);
 
-    // Validate size (< 5MB)
     if (file.size > 5 * 1024 * 1024) {
       setTailoredResumeError('Resume file exceeds 5MB limit. Please upload a smaller file.');
       return;
     }
 
-    // Validate format
     const nameLower = file.name.toLowerCase();
-    if (!nameLower.endsWith('.pdf') && !nameLower.endsWith('.docx')) {
+    const allowedMimeTypes = [
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ];
+    if (!nameLower.endsWith('.pdf') && !nameLower.endsWith('.docx') && !allowedMimeTypes.includes(file.type)) {
       setTailoredResumeError('Only PDF and DOCX documents are supported.');
       return;
     }
 
     setIsUploadingTailoredResume(true);
-    setTailoredResumeUploadProgress(15);
+    setTailoredResumeUploadProgress(0);
 
-    let progress = 15;
-    const timer = setInterval(() => {
-      progress += 25;
-      if (progress >= 100) {
-        progress = 100;
-        clearInterval(timer);
+    try {
+      const formData = new FormData();
+      formData.append('resume', file);
 
-        setTimeout(() => {
-          const tailoredDoc: ResumeDocument = {
-            id: `res-tailored-${Date.now()}`,
-            fileName: file.name,
-            fileSize: file.size,
-            mimeType: file.type || 'application/pdf',
-            uploadedAt: new Date().toISOString(),
-            status: 'ACTIVE',
-            atsScore: Math.floor(Math.random() * 5) + 94, // 94 - 98%
-            extractedSkills: ['React', 'TypeScript', 'Tailwind CSS', 'Next.js', 'PostgreSQL'],
-          };
+      const response = await apiClient.post('/candidates/me/resume', formData, {
+        onUploadProgress: (event) => {
+          if (event.total) {
+            setTailoredResumeUploadProgress(Math.round((event.loaded * 100) / event.total));
+          }
+        },
+      });
 
-          setSelectedResume(tailoredDoc);
-          setIsUploadingTailoredResume(false);
-          setTailoredResumeUploadProgress(0);
-          toast.success(`Tailored resume "${file.name}" uploaded successfully!`, 'Resume Updated');
-        }, 300);
+      const uploaded = response.data?.resume;
+      if (!uploaded?.id) {
+        throw new Error('Server did not return a verified resume identifier.');
       }
-      setTailoredResumeUploadProgress(progress);
-    }, 150);
+
+      const uploadedDoc: ResumeDocument = {
+        id: uploaded.id,
+        fileName: uploaded.fileName || file.name,
+        fileSize: Number(uploaded.fileSizeBytes ?? file.size),
+        mimeType: uploaded.mimeType || file.type || 'application/pdf',
+        uploadedAt: uploaded.createdAt || new Date().toISOString(),
+        status: 'VERIFIED',
+        sha256Hash: uploaded.sha256Hash,
+      };
+
+      setSelectedResume(uploadedDoc);
+      if (onResumeUploaded) {
+        onResumeUploaded(uploadedDoc);
+      }
+      toast.success(`Resume "${uploadedDoc.fileName}" uploaded and verified!`, 'Resume Ready');
+    } catch (err: any) {
+      const msg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        'Failed to upload resume. Please upload a valid PDF or DOCX file.';
+      setTailoredResumeError(msg);
+    } finally {
+      setIsUploadingTailoredResume(false);
+      setTailoredResumeUploadProgress(0);
+    }
   };
 
   // Revert back to Master Resume
   const handleRevertToMaster = () => {
-    if (initialActiveResume) {
-      setSelectedResume(initialActiveResume);
-    } else {
-      setSelectedResume({
-        id: 'res-master-001',
-        fileName: `${candidateName.replace(/\s+/g, '_')}_Master_Resume.pdf`,
-        fileSize: 2457600,
-        mimeType: 'application/pdf',
-        uploadedAt: new Date().toISOString(),
-        status: 'ACTIVE',
-        atsScore: 96,
-        extractedSkills: ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
-      });
+    if (masterResume) {
+      setSelectedResume(masterResume);
+      toast.info('Reverted to Master Profile Resume.', 'Resume Switched');
     }
-    toast.info('Reverted to Master Profile Resume.', 'Resume Switched');
   };
 
   // Format Salary Display
@@ -236,8 +284,8 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
     setErrorMessage('Please provide a valid contact email address.');
     return;
   }
-  if (!selectedResume) {
-    setErrorMessage('Please attach or upload a resume to submit with your application.');
+  if (!selectedResume || !UUID_REGEX.test(selectedResume.id)) {
+    setErrorMessage('Please upload a verified PDF or DOCX resume to submit with your application.');
     return;
   }
   if (!agreedToTerms) {
@@ -276,28 +324,16 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
   };
 
   try {
-    // Check for client-side duplicate applications
-    const existingRaw = localStorage.getItem(STORAGE_APPLICATIONS_KEY);
-
-    if (existingRaw) {
-      try {
-        const list: SubmittedApplicationPayload[] = JSON.parse(existingRaw);
-        const alreadyApplied = list.some(
-          (app) =>
-            app.jobId === job.id ||
-            (app.jobTitle === job.title && app.company === job.company_name)
-        );
-
-        if (alreadyApplied) {
-          setErrorMessage(
-            `You have already submitted an application for ${job.title} at ${job.company_name || 'this company'}. You can check its progress in your Candidate Dashboard.`
-          );
-          return;
-        }
-      } catch {
-        // Ignore localStorage parse errors
-      }
+    // Check live API applications first for accurate per-candidate duplicate guard
+    const alreadyAppliedLive = existingApplications.some((app) => app.jobId === job.id);
+    if (alreadyAppliedLive) {
+      setErrorMessage(
+        `You have already submitted an application for ${job.title} at ${job.company_name || 'this company'}. You can check its progress in your Candidate Dashboard.`
+      );
+      return;
     }
+
+    const existingRaw = localStorage.getItem(storageApplicationsKey);
 
     // Submit through the useApplications hook
     const createdRecord = await applyToJob({
@@ -317,14 +353,15 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
       newApplicationPayload.id = createdRecord.id;
     }
 
-    // Persist locally for immediate UI updates
+    // Persist locally per user for immediate UI updates
     try {
       const storedList: SubmittedApplicationPayload[] = existingRaw
         ? JSON.parse(existingRaw)
         : [];
 
-      storedList.unshift(newApplicationPayload);
-      localStorage.setItem(STORAGE_APPLICATIONS_KEY, JSON.stringify(storedList));
+      const deduped = storedList.filter((item) => item.jobId !== job.id);
+      deduped.unshift(newApplicationPayload);
+      localStorage.setItem(storageApplicationsKey, JSON.stringify(deduped));
     } catch (lsErr) {
       console.warn('[JobApplicationModal] Could not sync to localStorage:', lsErr);
     }
@@ -564,7 +601,11 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
             </div>
 
             {/* Selected Resume Card */}
-            {selectedResume ? (
+            {isLoadingResume && !selectedResume ? (
+              <div className="p-6 rounded-xl border border-slate-200 bg-slate-50 text-center text-xs text-slate-500">
+                Loading your active profile resume...
+              </div>
+            ) : selectedResume ? (
               <div className="p-4 rounded-xl border border-slate-200 bg-white hover:border-brand-200 transition space-y-3 shadow-2xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -578,7 +619,9 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                       <div className="flex items-center gap-2 text-2xs text-slate-500 mt-0.5">
                         <span>{formatBytes(selectedResume.fileSize)}</span>
                         <span>•</span>
-                        <span>PDF / ATS Ready</span>
+                        <span>
+                          {selectedResume.fileName.toLowerCase().endsWith('.docx') ? 'DOCX' : 'PDF'} / Verified
+                        </span>
                         {selectedResume.atsScore && (
                           <>
                             <span>•</span>
@@ -594,16 +637,17 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                   <div className="flex items-center gap-2 self-start sm:self-center">
                     <label className="cursor-pointer text-xs font-semibold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
                       <UploadCloud className="w-3.5 h-3.5" />
-                      Upload Different
+                      {isUploadingTailoredResume ? 'Uploading...' : 'Upload Different'}
                       <input
                         type="file"
-                        accept=".pdf,.docx,application/pdf"
+                        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                         className="hidden"
+                        disabled={isUploadingTailoredResume}
                         onChange={handleFileUpload}
                       />
                     </label>
 
-                    {selectedResume.id.startsWith('res-tailored') && (
+                    {masterResume && selectedResume.id !== masterResume.id && (
                       <button
                         type="button"
                         onClick={handleRevertToMaster}
@@ -616,11 +660,11 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                   </div>
                 </div>
 
-                {/* Progress bar when tailored resume is uploading */}
+                {/* Progress bar when resume is uploading */}
                 {isUploadingTailoredResume && (
                   <div className="space-y-1.5 pt-2 border-t border-slate-100">
                     <div className="flex justify-between text-2xs text-slate-600">
-                      <span>Uploading & parsing tailored resume...</span>
+                      <span>Uploading & verifying resume with SHA-256...</span>
                       <span className="font-mono font-bold">{tailoredResumeUploadProgress}%</span>
                     </div>
                     <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
@@ -646,13 +690,31 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                     Upload your resume in PDF or DOCX format (Max 5MB) to proceed with your application.
                   </p>
                 </div>
+                {isUploadingTailoredResume && (
+                  <div className="max-w-xs mx-auto space-y-1.5">
+                    <div className="flex justify-between text-2xs text-slate-600">
+                      <span>Uploading resume...</span>
+                      <span className="font-mono font-bold">{tailoredResumeUploadProgress}%</span>
+                    </div>
+                    <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="bg-brand-600 h-full rounded-full transition-all duration-300"
+                        style={{ width: `${tailoredResumeUploadProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+                {tailoredResumeError && (
+                  <p className="text-2xs text-rose-600 font-medium">{tailoredResumeError}</p>
+                )}
                 <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-xs font-semibold rounded-lg hover:bg-brand-700 transition">
                   <UploadCloud className="w-4 h-4" />
-                  Select Resume File
+                  {isUploadingTailoredResume ? 'Uploading...' : 'Select Resume File'}
                   <input
                     type="file"
-                    accept=".pdf,.docx,application/pdf"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     className="hidden"
+                    disabled={isUploadingTailoredResume}
                     onChange={handleFileUpload}
                   />
                 </label>

@@ -241,12 +241,13 @@ export const CandidateOfferReviewCard: React.FC<CandidateOfferReviewCardProps> =
         size="xl"
       >
         <div className="space-y-4">
-          <div className="max-h-[65vh] overflow-y-auto border border-slate-200 rounded-2xl p-6 bg-white shadow-inner font-sans">
+          <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-inner">
             {offer.offerLetterHtml || (offer as any).offer_letter_html ? (
-              <div
-                dangerouslySetInnerHTML={{
-                  __html: offer.offerLetterHtml || (offer as any).offer_letter_html || '',
-                }}
+              <iframe
+                title="Formal Employment Offer Letter"
+                sandbox=""
+                srcDoc={offer.offerLetterHtml || (offer as any).offer_letter_html || ''}
+                className="w-full h-[60vh] border-0 bg-white"
               />
             ) : (
               <div className="p-8 text-center text-slate-500 text-sm">

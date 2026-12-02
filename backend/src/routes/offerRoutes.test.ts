@@ -595,7 +595,7 @@ describe('Offer Letter Generator and Issue API (/api/offers)', () => {
     const lockedOfferRow = {
       id: validOfferId,
       status: 'ISSUED',
-      expires_at: '2026-11-30T00:00:00.000Z',
+      expires_at: new Date(Date.now() + 30 * 86400000).toISOString(),
       application_id: validAppId,
       current_stage: 'OFFERED',
       candidate_id: candidateProfileId,

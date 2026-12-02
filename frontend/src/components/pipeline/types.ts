@@ -4,6 +4,7 @@ export type ApplicationStage =
   | 'INTERVIEW'
   | 'SELECTED'
   | 'OFFERED'
+  | 'HIRED'
   | 'REJECTED';
 
 export interface PipelineCandidate {
@@ -106,6 +107,15 @@ export const PIPELINE_COLUMNS: StageColumnDef[] = [
     description: 'Official employment offer extended',
   },
   {
+    id: 'HIRED',
+    name: 'Hired',
+    accentColor: 'text-teal-700',
+    headerBg: 'bg-teal-50/70',
+    badgeBg: 'bg-teal-100 text-teal-800',
+    borderColor: 'border-teal-200',
+    description: 'Offer accepted and onboarding active',
+  },
+  {
     id: 'REJECTED',
     name: 'Rejected',
     accentColor: 'text-rose-700',
@@ -125,5 +135,6 @@ export const ALLOWED_NEXT_STAGES: Record<ApplicationStage, ApplicationStage[]> =
   INTERVIEW: ['SELECTED', 'REJECTED'],
   SELECTED: ['OFFERED', 'REJECTED'],
   OFFERED: ['REJECTED'],
+  HIRED: [],
   REJECTED: [],
 };

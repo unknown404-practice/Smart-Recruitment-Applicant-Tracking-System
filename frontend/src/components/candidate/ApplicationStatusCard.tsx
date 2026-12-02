@@ -31,6 +31,7 @@ export type ApplicationStage =
   | 'INTERVIEW'
   | 'SELECTED'
   | 'OFFERED'
+  | 'HIRED'
   | 'REJECTED';
 
 export interface ApplicationRecord {
@@ -103,6 +104,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
         return 2;
       case 'SELECTED':
       case 'OFFERED':
+      case 'HIRED':
         return 3;
       case 'REJECTED':
         return 1; // Positioned where rejection occurred
@@ -113,7 +115,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
 
   const currentStageIndex = getStageIndex(application.stage);
   const isRejected = application.stage === 'REJECTED';
-  const isOffered = application.stage === 'OFFERED' || application.stage === 'SELECTED';
+  const isOffered = application.stage === 'OFFERED' || application.stage === 'SELECTED' || application.stage === 'HIRED';
 
 
   // Resume Download Handler

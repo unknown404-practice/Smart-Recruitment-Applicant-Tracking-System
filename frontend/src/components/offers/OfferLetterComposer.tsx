@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Layers,
   Send,
@@ -47,8 +47,20 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'candidate' | 'compensation' | 'dates' | 'terms'>('candidate');
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>(
-    currentOffer.candidateId || availableCandidates[0]?.id || ''
+    currentOffer.applicationId || currentOffer.candidateId || availableCandidates[0]?.id || ''
   );
+
+  useEffect(() => {
+    const preferredId = currentOffer.applicationId || currentOffer.candidateId;
+    if (preferredId && availableCandidates.some((c) => c.id === preferredId)) {
+      setSelectedCandidateId(preferredId);
+    } else if (
+      availableCandidates.length > 0 &&
+      !availableCandidates.some((c) => c.id === selectedCandidateId)
+    ) {
+      setSelectedCandidateId(availableCandidates[0].id);
+    }
+  }, [currentOffer.applicationId, currentOffer.candidateId, availableCandidates, selectedCandidateId]);
 
   // Quick field updates helper
   const updateField = <K extends keyof OfferDetails>(field: K, value: OfferDetails[K]) => {
@@ -78,6 +90,7 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
     if (candidate) {
       onChange({
         ...currentOffer,
+        applicationId: candidate.applicationId || candidate.id,
         candidateId: candidate.id,
         candidateName: candidate.name,
         candidateEmail: candidate.email,
@@ -189,11 +202,15 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
                   onChange={(e) => handleCandidateChange(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 shadow-2xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 appearance-none pr-10"
                 >
-                  {availableCandidates.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} — {c.role} ({c.currentStage})
-                    </option>
-                  ))}
+                  {availableCandidates.length === 0 ? (
+                    <option value="">No active candidates available</option>
+                  ) : (
+                    availableCandidates.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} — {c.role} ({c.currentStage})
+                      </option>
+                    ))
+                  )}
                 </select>
                 <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
                   <ChevronDown className="w-4 h-4" />

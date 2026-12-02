@@ -149,9 +149,6 @@ export const useCandidateProfile = () => {
         formData.append('resume', file);
 
         const response = await apiClient.post('/candidates/me/resume', formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
           onUploadProgress: (progressEvent) => {
             if (progressEvent.total) {
               const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);

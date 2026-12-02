@@ -38,6 +38,7 @@ export interface InterviewEvent {
   status: InterviewStatus;
   rescheduleCount: number;
   interviewer: string;
+  interviewerId?: string;
   interviewerRole?: string;
   interviewerEmail?: string;
   interviewerAvatar?: string;

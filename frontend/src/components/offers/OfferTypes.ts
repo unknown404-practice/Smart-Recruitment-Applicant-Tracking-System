@@ -47,6 +47,7 @@ export interface OfferCompensation {
 
 export interface OfferDetails {
   id: string;
+  applicationId?: string;
   candidateId: string;
   candidateName: string;
   candidateEmail: string;

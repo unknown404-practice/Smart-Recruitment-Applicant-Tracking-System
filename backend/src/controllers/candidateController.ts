@@ -18,7 +18,20 @@ export interface MagicByteDetection {
 }
 
 export function detectFileTypeFromMagicBytes(buffer: Buffer): MagicByteDetection {
-  if (buffer.length >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-') {
+  // Allow optional UTF-8 BOM or leading ASCII whitespace (per PDF spec) within first 64 bytes
+  const head = buffer.subarray(0, Math.min(buffer.length, 64));
+  let offset = 0;
+  if (head.length >= 3 && head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) {
+    offset = 3;
+  }
+  while (
+    offset < head.length &&
+    (head[offset] === 0x20 || head[offset] === 0x09 || head[offset] === 0x0a || head[offset] === 0x0d)
+  ) {
+    offset++;
+  }
+
+  if (buffer.length >= offset + 5 && buffer.subarray(offset, offset + 5).toString('ascii') === '%PDF-') {
     return {
       isValid: true,
       detectedMimeType: 'application/pdf',

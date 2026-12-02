@@ -45,6 +45,9 @@ const PRESET_REASONS: Record<ApplicationStage, string[]> = {
     'Offer approved by VP of Engineering and HR Director',
     'Candidate accepted verbal terms; issuing formal offer letter',
   ],
+  HIRED: [
+    'Candidate signed formal offer and began onboarding checklist',
+  ],
   REJECTED: [
     'Experience profile does not meet minimum technical bar for this level',
     'Role filled by another candidate; talent pool kept for future roles',

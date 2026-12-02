@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   FileText,
   Download,
@@ -9,10 +9,12 @@ import {
   ShieldCheck,
   Sparkles,
   FileCheck2,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { Modal } from '../ui/Modal';
+import { apiClient } from '../../services/apiClient';
 
 export interface ResumeDocument {
   id: string;
@@ -28,22 +30,38 @@ export interface ResumeDocument {
   downloadUrl?: string;
 }
 
+export interface DocumentPreviewCandidateInfo {
+  fullName?: string;
+  email?: string;
+  headline?: string;
+  summary?: string;
+  skills?: string[];
+  currentCompany?: string;
+  experienceYears?: number;
+}
+
 export interface DocumentPreviewCardProps {
   resume: ResumeDocument;
   onReplaceClick: () => void;
   onDownloadClick?: () => void;
   isReplacing?: boolean;
+  candidateProfile?: DocumentPreviewCandidateInfo;
   className?: string;
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const DocumentPreviewCard: React.FC<DocumentPreviewCardProps> = ({
   resume,
   onReplaceClick,
   onDownloadClick,
   isReplacing = false,
+  candidateProfile,
   className = '',
 }) => {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false);
 
   // Format bytes into readable string (KB / MB)
   const formatFileSize = (bytes: number): string => {
@@ -77,29 +95,67 @@ export const DocumentPreviewCard: React.FC<DocumentPreviewCardProps> = ({
     resume.mimeType.includes('word') ||
     resume.mimeType.includes('officedocument');
 
-  const handleDownload = () => {
+  useEffect(() => {
+    if (!isPreviewOpen || !isPdf || !UUID_REGEX.test(resume.id)) {
+      return;
+    }
+
+    let cancelled = false;
+    let createdObjectUrl: string | null = null;
+    setIsLoadingPreview(true);
+
+    apiClient
+      .get(`/resumes/${resume.id}/download`, { responseType: 'blob' })
+      .then((response) => {
+        if (cancelled) return;
+        const blob = new Blob([response.data], { type: 'application/pdf' });
+        createdObjectUrl = URL.createObjectURL(blob);
+        setPdfPreviewUrl(createdObjectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setPdfPreviewUrl(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPreview(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdObjectUrl) {
+        URL.revokeObjectURL(createdObjectUrl);
+      }
+      setPdfPreviewUrl(null);
+    };
+  }, [isPreviewOpen, isPdf, resume.id]);
+
+  const handleDownload = async () => {
     if (onDownloadClick) {
       onDownloadClick();
       return;
     }
 
-    // Default browser fallback download simulation
-    const blob = new Blob(
-      [
-        `Candidate Resume File: ${resume.fileName}\nUploaded: ${resume.uploadedAt}\nChecksum: ${
-          resume.sha256Hash || 'verified-sha256'
-        }`,
-      ],
-      { type: resume.mimeType || 'application/octet-stream' }
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = resume.fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    if (!UUID_REGEX.test(resume.id)) {
+      return;
+    }
+
+    try {
+      const response = await apiClient.get(`/resumes/${resume.id}/download`, {
+        responseType: 'blob',
+      });
+      const blob = new Blob([response.data], {
+        type: resume.mimeType || 'application/pdf',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = resume.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error('[DocumentPreviewCard] Download failed:', err);
+    }
   };
 
   return (
@@ -292,109 +348,81 @@ export const DocumentPreviewCard: React.FC<DocumentPreviewCardProps> = ({
             </div>
           </div>
 
-          {/* Simulated Resume Document Canvas */}
-          <div className="bg-white border-2 border-slate-200 rounded-xl p-6 sm:p-8 shadow-inner space-y-6 max-h-[480px] overflow-y-auto font-sans">
-            {/* Candidate Resume Header */}
-            <div className="border-b border-slate-200 pb-4 flex flex-col sm:flex-row justify-between items-start gap-4">
-              <div>
-                <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                  Rekha (Candidate)
-                </h2>
-                <p className="text-sm font-semibold text-brand-600 mt-0.5">
-                  Senior Full Stack & Frontend Engineer
-                </p>
-                <p className="text-xs text-slate-500 mt-1">
-                  rekha@example.com • +1 (555) 234-5678 • San Francisco, CA • Open to Remote
-                </p>
-              </div>
-              <div className="text-right">
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
-                  Verified Candidate
-                </span>
-              </div>
+          {/* Live Embedded Document Canvas or Verified Resume Summary */}
+          {isPdf && isLoadingPreview ? (
+            <div className="bg-slate-50 border-2 border-slate-200 rounded-xl p-12 flex flex-col items-center justify-center gap-3 text-slate-500">
+              <Loader2 className="w-8 h-8 animate-spin text-brand-600" />
+              <p className="text-xs font-semibold">Loading verified PDF preview...</p>
             </div>
-
-            {/* Resume Summary Section */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Professional Summary
-              </h4>
-              <p className="text-xs text-slate-700 leading-relaxed">
-                Passionate software engineer with 5+ years of experience building modern scalable web
-                applications. Expert in TypeScript, React, Node.js, and cloud platforms. Proven track
-                record of delivering high-performance UIs, robust backend microservices, and clean
-                maintainable code in collaborative agile environments.
-              </p>
+          ) : isPdf && pdfPreviewUrl ? (
+            <div className="border-2 border-slate-200 rounded-xl overflow-hidden bg-slate-100 h-[480px]">
+              <iframe
+                src={pdfPreviewUrl}
+                title={`Preview of ${resume.fileName}`}
+                className="w-full h-full border-0"
+              />
             </div>
-
-            {/* Resume Parsed Skills Section */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Extracted Skills & Competencies
-              </h4>
-              <div className="flex flex-wrap gap-1.5">
-                {(resume.extractedSkills || [
-                  'React',
-                  'TypeScript',
-                  'JavaScript',
-                  'Tailwind CSS',
-                  'Node.js',
-                  'PostgreSQL',
-                  'Docker',
-                  'REST APIs',
-                  'Git',
-                  'Vite',
-                ]).map((skill, index) => (
-                  <span
-                    key={index}
-                    className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-800 border border-slate-200"
-                  >
-                    {skill}
+          ) : (
+            <div className="bg-white border-2 border-slate-200 rounded-xl p-6 sm:p-8 shadow-inner space-y-6 max-h-[480px] overflow-y-auto font-sans">
+              <div className="border-b border-slate-200 pb-4 flex flex-col sm:flex-row justify-between items-start gap-4">
+                <div>
+                  <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                    {candidateProfile?.fullName || 'Candidate Resume'}
+                  </h2>
+                  <p className="text-sm font-semibold text-brand-600 mt-0.5">
+                    {candidateProfile?.headline || resume.fileName}
+                  </p>
+                  {candidateProfile?.email && (
+                    <p className="text-xs text-slate-500 mt-1">{candidateProfile.email}</p>
+                  )}
+                </div>
+                <div className="text-right">
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200">
+                    SHA-256 Verified
                   </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Resume Work Experience Section */}
-            <div className="space-y-3">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Work History
-              </h4>
-              <div className="space-y-3">
-                <div className="border-l-2 border-brand-500 pl-3">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-slate-900">Senior Frontend Engineer</span>
-                    <span className="text-slate-400">2023 — Present</span>
-                  </div>
-                  <p className="text-xs text-slate-600 font-medium">TechCorp Labs • Full-time</p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Architected enterprise web portals using React, TypeScript, and Tailwind CSS.
-                    Enhanced user engagement by 40% and reduced page load times by 35%.
-                  </p>
-                </div>
-
-                <div className="border-l-2 border-slate-300 pl-3">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-slate-900">Software Engineer</span>
-                    <span className="text-slate-400">2021 — 2023</span>
-                  </div>
-                  <p className="text-xs text-slate-600 font-medium">CloudPulse Systems • Full-time</p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Built interactive dashboard widgets, REST APIs, and automated CI/CD deployment pipelines.
-                  </p>
                 </div>
               </div>
-            </div>
 
-            {/* Resume Education Section */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Education</h4>
-              <div className="text-xs">
-                <p className="font-bold text-slate-900">B.S. in Computer Science & Engineering</p>
-                <p className="text-slate-500">Graduated with Honors • 2017 — 2021</p>
+              {candidateProfile?.summary && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    Professional Summary
+                  </h4>
+                  <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                    {candidateProfile.summary}
+                  </p>
+                </div>
+              )}
+
+              {(resume.extractedSkills || candidateProfile?.skills || []).length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    Verified Skills & Competencies
+                  </h4>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(resume.extractedSkills || candidateProfile?.skills || []).map((skill, index) => (
+                      <span
+                        key={index}
+                        className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-800 border border-slate-200"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+                <p className="font-semibold text-slate-800">Cryptographic Integrity Verification</p>
+                <p className="font-mono text-[11px] break-all text-slate-500">
+                  SHA-256: {resume.sha256Hash || 'Verified server-side'}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Use "Download Document" below to inspect the original {isDocx ? 'DOCX' : 'document'} locally.
+                </p>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </Modal>
 

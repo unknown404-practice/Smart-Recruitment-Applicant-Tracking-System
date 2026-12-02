@@ -100,7 +100,7 @@ const FALLBACK_LOGS: DeliveryLogItem[] = [
 ];
 
 export const NotificationDeliveryLog: React.FC = () => {
-  const [logs, setLogs] = useState<DeliveryLogItem[]>(FALLBACK_LOGS);
+  const [logs, setLogs] = useState<DeliveryLogItem[]>([]);
   const [emailMode, setEmailMode] = useState<'SIMULATED' | 'LIVE_SMTP'>('SIMULATED');
   const [senderFrom, setSenderFrom] = useState<string>('noreply@smartats.com');
   const [loading, setLoading] = useState(false);
@@ -113,7 +113,9 @@ export const NotificationDeliveryLog: React.FC = () => {
     try {
       const response = await apiClient.get('/notifications/logs');
       if (response.data?.logs && Array.isArray(response.data.logs)) {
-        setLogs(response.data.logs.length > 0 ? response.data.logs : FALLBACK_LOGS);
+        setLogs(response.data.logs);
+      } else {
+        setLogs([]);
       }
       if (response.data?.mode) {
         setEmailMode(response.data.mode);

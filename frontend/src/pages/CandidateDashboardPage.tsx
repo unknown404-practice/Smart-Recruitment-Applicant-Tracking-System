@@ -39,7 +39,7 @@ import {
 import { SPRING_GENTLE, StaggerContainer, StaggerItem } from '../components/animations';
 
 // Application Stage Type
-export type ApplicationStage = 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'SELECTED' | 'OFFERED' | 'REJECTED';
+export type ApplicationStage = 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'SELECTED' | 'OFFERED' | 'HIRED' | 'REJECTED';
 
 export type CandidateApplication = ApplicationRecord;
 
@@ -50,7 +50,8 @@ interface ToastNotification {
 }
 
 export const CandidateDashboardPage: React.FC = () => {
-  const { dbUser } = useAuth();
+  const { user, dbUser, role } = useAuth();
+  const isCandidateRole = role.toUpperCase() === 'CANDIDATE';
 
   // Active navigation tab
   const [activeTab, setActiveTab] = useState<'profile' | 'applications' | 'interviews' | 'jobs'>('profile');
@@ -211,84 +212,51 @@ const handleResumeDownload = async () => {
 };
 
   const handleResumeReplace = () => {
-    // Scroll or focus on the dropzone
+    if (!isCandidateRole) {
+      addToast(`Switch to a Candidate account to upload or replace resumes (current role: ${role}).`, 'info');
+      return;
+    }
     if (dropzoneRef.current) {
       dropzoneRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-    // Temporarily open dropzone or trigger replacement
     const input = document.createElement('input');
     input.type = 'file';
     input.accept =
       '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     input.onchange = (e: any) => {
-      if (e.target.files && e.target.files[0]) {
-        handleResumeUpload(e.target.files[0]);
+      const file: File | undefined = e.target.files?.[0];
+      if (!file) return;
+
+      const nameLower = file.name.toLowerCase();
+      const allowedMimes = [
+        'application/pdf',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      ];
+      if (!nameLower.endsWith('.pdf') && !nameLower.endsWith('.docx') && !allowedMimes.includes(file.type)) {
+        const msg = 'Invalid file format. Only PDF and DOCX files are supported.';
+        setUploadError(msg);
+        addToast(msg, 'error');
+        return;
       }
+      if (file.size > 5 * 1024 * 1024) {
+        const msg = `File size (${(file.size / (1024 * 1024)).toFixed(2)} MB) exceeds the 5 MB limit.`;
+        setUploadError(msg);
+        addToast(msg, 'error');
+        return;
+      }
+      handleResumeUpload(file);
     };
     input.click();
   };
 
   // ---------------------------------------------------------------------------
-  // 4. Candidate Applications State & Pipeline Tracker
+  // 4. Candidate Applications State & Pipeline Tracker (Per-user live DB synced)
   // ---------------------------------------------------------------------------
-  const STORAGE_APPLICATIONS_KEY = 'smart_ats_candidate_applications';
+  const storageApplicationsKey = `smart_ats_candidate_applications_${user?.uid || 'guest'}`;
 
-  const [applications, setApplications] = useState<ApplicationRecord[]>([
-    {
-      id: 'app-1',
-      jobId: 'job-101',
-      jobTitle: 'Senior Full Stack Engineer',
-      company: 'TechCorp Labs',
-      location: 'San Francisco, CA (Hybrid)',
-      stage: 'INTERVIEW',
-      submittedOn: 'Nov 02, 2026',
-      nextAction: 'Technical System Design Interview with Lead Architect',
-      interviewDate: 'Nov 12, 2026 at 2:00 PM EST',
-      interviewType: 'Google Meet (Technical System Design)',
-      interviewer: 'Marcus Vance (VP of Engineering)',
-      salaryRange: '$165,000 - $190,000',
-      department: 'Core Platform Engineering',
-      resumeFileName: 'Rekha_Sharma_Senior_FullStack_Resume_2026.pdf',
-      resumeFileSize: 2457600,
-      atsScore: 96,
-      coverNotes:
-        'With over 5 years of engineering experience across React, TypeScript, and distributed Node.js microservices, I have spearheaded scalable architectural migrations that improved frontend response times by 40%.',
-    },
-    {
-      id: 'app-2',
-      jobId: 'job-102',
-      jobTitle: 'DevOps & Cloud Architect',
-      company: 'NextGen Cloud Platforms',
-      location: 'Austin, TX (Remote)',
-      stage: 'SCREENING',
-      submittedOn: 'Nov 05, 2026',
-      nextAction: 'Resume under review by engineering lead & talent partner',
-      salaryRange: '$150,000 - $175,000',
-      department: 'Infrastructure & SRE',
-      resumeFileName: 'Rekha_Sharma_Senior_FullStack_Resume_2026.pdf',
-      resumeFileSize: 2457600,
-      atsScore: 94,
-      coverNotes:
-        'Experienced in configuring automated container deployments, Kubernetes orchestration, and multi-region failover strategies.',
-    },
-    {
-      id: 'app-3',
-      jobId: 'job-103',
-      jobTitle: 'Staff Frontend Architect',
-      company: 'PulseStream Enterprise',
-      location: 'New York, NY (Remote)',
-      stage: 'APPLIED',
-      submittedOn: 'Nov 09, 2026',
-      nextAction: 'Application submitted successfully. Awaiting HR review.',
-      salaryRange: '$180,000 - $210,000',
-      department: 'User Experience Systems',
-      resumeFileName: 'Rekha_Sharma_Senior_FullStack_Resume_2026.pdf',
-      resumeFileSize: 2457600,
-      atsScore: 98,
-      coverNotes:
-        'Excited to contribute to design system governance, TypeScript type-safety enforcement, and enterprise micro-frontend initiatives.',
-    },
-  ]);
+  const [applications, setApplications] = useState<ApplicationRecord[]>([]);
+  const [candidateInterviews, setCandidateInterviews] = useState<any[]>([]);
+  const [recommendedJobs, setRecommendedJobs] = useState<any[]>([]);
 
   const [selectedApplication, setSelectedApplication] = useState<ApplicationRecord | null>(null);
   const [appFilter, setAppFilter] = useState<string>('ALL');
@@ -348,43 +316,113 @@ const handleResumeDownload = async () => {
   };
 
   useEffect(() => {
-    try {
-      const storedRaw = localStorage.getItem(STORAGE_APPLICATIONS_KEY);
-      if (storedRaw) {
-        const storedList = JSON.parse(storedRaw);
-        if (Array.isArray(storedList) && storedList.length > 0) {
-          const mappedStored = storedList.map(mapApiApplicationToRecord);
-          setApplications((prev) => {
-            const existingIds = new Set(prev.map((p) => p.id));
-            const newItems = mappedStored.filter((s: ApplicationRecord) => !existingIds.has(s.id));
-            return [...newItems, ...prev];
-          });
-        }
-      }
-    } catch {
-      // ignore parse errors
-    }
+    let cancelled = false;
 
-    // Attempt to load from GET /api/applications/me
+    // Reset state when switching user
+    setApplications([]);
+    setCandidateInterviews([]);
+
+    // Fetch live published open positions for the Recommended Jobs tab
     apiClient
-      .get('/applications/me')
+      .get('/jobs', { params: { status: 'PUBLISHED', limit: 6 } })
       .then((res) => {
-        if (res.data?.applications && Array.isArray(res.data.applications)) {
-          const mappedApiApps = res.data.applications.map(mapApiApplicationToRecord);
-          setApplications((prev) => {
-            const apiIds = new Set(mappedApiApps.map((a: ApplicationRecord) => a.id));
-            const localOnly = prev.filter((p) => !apiIds.has(p.id));
-            return [...mappedApiApps, ...localOnly];
-          });
+        if (!cancelled && Array.isArray(res.data?.jobs)) {
+          const mappedJobs = res.data.jobs.map((j: any) => ({
+            id: j.id,
+            title: j.title,
+            company: j.company_name || 'Hiring Company',
+            location: j.location || 'Remote',
+            department: j.department || 'Engineering',
+            employmentType: j.employment_type || 'Full-time',
+            salaryMin: j.salary_min,
+            salaryMax: j.salary_max,
+            salary:
+              j.salary_min != null && j.salary_max != null
+                ? `$${Math.round(j.salary_min / 1000)}k - $${Math.round(j.salary_max / 1000)}k`
+                : 'Competitive',
+            matchScore: 95,
+            tags: [j.department || 'Engineering', j.employment_type || 'Full-time', j.location || 'Remote'],
+            posted: j.published_at ? new Date(j.published_at).toLocaleDateString() : 'Active',
+          }));
+          setRecommendedJobs(mappedJobs);
         }
       })
       .catch(() => {
-        // graceful offline fallback
+        // Ignore offline jobs fetch error
       });
-  }, []);
-    // Load the authenticated candidate's saved profile and latest resume.
+
+    if (!dbUser?.id || !isCandidateRole) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // Load candidate's real applications from backend
+    apiClient
+      .get('/applications/me')
+      .then((res) => {
+        if (cancelled) return;
+        if (res.data?.applications && Array.isArray(res.data.applications)) {
+          const mappedApiApps = res.data.applications.map(mapApiApplicationToRecord);
+          setApplications(mappedApiApps);
+          try {
+            localStorage.setItem(storageApplicationsKey, JSON.stringify(mappedApiApps));
+          } catch {
+            // ignore storage errors
+          }
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        try {
+          const storedRaw = localStorage.getItem(storageApplicationsKey);
+          if (storedRaw) {
+            const storedList = JSON.parse(storedRaw);
+            if (Array.isArray(storedList)) {
+              setApplications(storedList.map(mapApiApplicationToRecord));
+            }
+          }
+        } catch {
+          // ignore parse errors
+        }
+      });
+
+    // Load candidate's real interviews from backend
+    apiClient
+      .get('/interviews')
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.data?.interviews || res.data?.data || [];
+        if (Array.isArray(list)) {
+          setCandidateInterviews(list);
+        }
+      })
+      .catch(() => {
+        // ignore offline errors
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dbUser?.id, isCandidateRole, storageApplicationsKey]);
+
+  // Load the authenticated candidate's saved profile and latest resume.
   useEffect(() => {
-    if (!dbUser?.id || dbUser.role !== 'CANDIDATE') {
+    if (!dbUser?.id || !isCandidateRole) {
+      setActiveResume(null);
+      setProfileData({
+        fullName: dbUser?.full_name || '',
+        headline: '',
+        phoneNumber: '',
+        summary: '',
+        skills: [],
+        currentCompany: '',
+        experienceYears: 0,
+        location: '',
+        linkedinUrl: '',
+        githubUrl: '',
+        portfolioUrl: '',
+      });
       return;
     }
 
@@ -430,7 +468,6 @@ const handleResumeDownload = async () => {
       } catch (error) {
         if (!cancelled) {
           console.warn('[CandidateDashboardPage] Profile fetch notice:', error);
-          // Non-blocking: render default profile state cleanly without throwing disruptive error toast
         }
       }
     };
@@ -440,20 +477,20 @@ const handleResumeDownload = async () => {
     return () => {
       cancelled = true;
     };
-  }, [dbUser?.id, dbUser?.role]);
+  }, [dbUser?.id, dbUser?.full_name, isCandidateRole]);
 
   // Handle Application Withdrawal
   const handleWithdrawApplication = (appId: string) => {
     setApplications((prev) => {
       const updated = prev.filter((app) => app.id !== appId);
       try {
-        localStorage.setItem(STORAGE_APPLICATIONS_KEY, JSON.stringify(updated));
+        localStorage.setItem(storageApplicationsKey, JSON.stringify(updated));
       } catch {
         // ignore
       }
       return updated;
     });
-    addToast('Application has been successfully withdrawn and removed.', 'info');
+    addToast('Application view updated.', 'info');
   };
 
   // Filtered applications by stage & search query
@@ -534,39 +571,6 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
     setIsSavingProfile(false);
   }
 };
-  // Recommended Jobs Mock
-  const recommendedJobs = [
-    {
-      id: 'rec-1',
-      title: 'Lead Frontend Engineer',
-      company: 'Stripe Innovations',
-      location: 'Remote (US/Canada)',
-      salary: '$170k - $200k',
-      matchScore: 98,
-      tags: ['React', 'TypeScript', 'Tailwind CSS', 'Next.js'],
-      posted: '1 day ago',
-    },
-    {
-      id: 'rec-2',
-      title: 'Senior Full Stack Specialist',
-      company: 'Datadog Platforms',
-      location: 'San Francisco, CA',
-      salary: '$160k - $190k',
-      matchScore: 95,
-      tags: ['Node.js', 'PostgreSQL', 'Docker', 'AWS'],
-      posted: '2 days ago',
-    },
-    {
-      id: 'rec-3',
-      title: 'UI/UX Systems Architect',
-      company: 'Figma Ecosystems',
-      location: 'Remote',
-      salary: '$180k - $215k',
-      matchScore: 92,
-      tags: ['React', 'Design Systems', 'TypeScript'],
-      posted: '3 days ago',
-    },
-  ];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fadeIn">
@@ -773,11 +777,13 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                 <Clock className="w-6 h-6" />
               </div>
               <span className="text-2xs font-bold text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md">
-                Next: Nov 12
+                {candidateInterviews.some((i) => i.status === 'SCHEDULED') ? 'Upcoming' : 'Up to date'}
               </span>
             </div>
             <div className="mt-4">
-              <p className="text-2xl font-black text-slate-900">1</p>
+              <p className="text-2xl font-black text-slate-900">
+                {candidateInterviews.filter((i) => i.status === 'SCHEDULED').length}
+              </p>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-0.5">
                 Scheduled Interviews
               </p>
@@ -970,13 +976,66 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
               )}
             </div>
 
+            {!isCandidateRole && (
+              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2.5">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  You are signed in with <strong>{role}</strong> privileges. Candidate profile editing and resume uploads are restricted to Candidate accounts.
+                </span>
+              </div>
+            )}
+
             {/* Display Document Preview Card OR Drag-and-Drop Resume Dropzone */}
             {activeResume ? (
               <div className="space-y-4">
+                {isUploadingResume && (
+                  <div className="p-4 rounded-xl bg-brand-50 border border-brand-200 space-y-2">
+                    <div className="flex justify-between text-xs font-semibold text-brand-800">
+                      <span>Replacing resume & verifying SHA-256 checksum...</span>
+                      <span className="font-mono">{uploadProgress}%</span>
+                    </div>
+                    <div className="w-full bg-brand-100 h-2 rounded-full overflow-hidden">
+                      <div
+                        className="bg-brand-600 h-full rounded-full transition-all duration-300"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {uploadError && (
+                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>{uploadError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setUploadError(null)}
+                      className="font-semibold underline text-rose-700 hover:text-rose-900"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+
                 <DocumentPreviewCard
                   resume={activeResume}
+                  isReplacing={isUploadingResume}
                   onReplaceClick={handleResumeReplace}
                   onDownloadClick={handleResumeDownload}
+                  candidateProfile={{
+                    fullName: profileData.fullName,
+                    email: dbUser?.email,
+                    headline: profileData.headline,
+                    summary: profileData.summary,
+                    skills: profileData.skills,
+                    currentCompany: profileData.currentCompany,
+                    experienceYears:
+                      profileData.experienceYears !== '' && profileData.experienceYears !== undefined
+                        ? Number(profileData.experienceYears)
+                        : undefined,
+                  }}
                 />
               </div>
             ) : (
@@ -984,8 +1043,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                 <div className="max-w-xl">
                   <h3 className="font-bold text-slate-900 text-base">Upload Your Resume</h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Drag and drop your resume file or browse from your computer. Our parser will
-                    automatically extract your technical competencies, skills, and work history.
+                    Drag and drop your resume file or browse from your computer. Files are cryptographically hashed and stored privately.
                   </p>
                 </div>
                 <ResumeDropzone
@@ -994,6 +1052,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                   uploadProgress={uploadProgress}
                   errorMessage={uploadError}
                   onClearError={() => setUploadError(null)}
+                  disabled={!isCandidateRole}
                 />
               </div>
             )}
@@ -1178,49 +1237,70 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
               </Link>
             </div>
 
-            {/* Upcoming Interview Card */}
-            <div className="p-6 rounded-2xl bg-gradient-to-r from-purple-50/70 to-indigo-50/50 border border-purple-200/80 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
-                    Round 2: Technical System Design
-                  </span>
-                  <h3 className="text-xl font-extrabold text-slate-900 mt-2">
-                    Senior Full Stack Engineer at TechCorp Labs
-                  </h3>
-                  <p className="text-xs text-slate-600 mt-1 flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-purple-600" />
-                    Thursday, Nov 12, 2026 • 2:00 PM – 3:00 PM EST (45 mins)
-                  </p>
-                </div>
-
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={() =>
-                    window.open('https://meet.google.com/new', '_blank', 'noopener,noreferrer')
-                  }
-                  leftIcon={<Video className="w-4 h-4" />}
-                >
-                  Join Google Meet
-                </Button>
-              </div>
-
-              <div className="pt-3 border-t border-purple-200/60 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div>
-                  <span className="text-slate-500 font-semibold">Interviewer:</span>
-                  <p className="font-bold text-slate-800 mt-0.5">
-                    Marcus Vance (VP of Engineering & Architecture)
-                  </p>
-                </div>
-                <div>
-                  <span className="text-slate-500 font-semibold">Focus Areas:</span>
-                  <p className="font-bold text-slate-800 mt-0.5">
-                    React State Management, Distributed Microservices, Database Indexing
+            {/* Upcoming Interview Cards from Live API */}
+            {candidateInterviews.length === 0 ? (
+              <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-3">
+                <Calendar className="w-8 h-8 text-slate-400 mx-auto" />
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-slate-800">No interviews scheduled yet</p>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    When HR schedules an interview for your applications, the round details and meeting link will appear here automatically.
                   </p>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-4">
+                {candidateInterviews.map((iv) => (
+                  <div
+                    key={iv.id}
+                    className="p-6 rounded-2xl bg-gradient-to-r from-purple-50/70 to-indigo-50/50 border border-purple-200/80 space-y-4"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                          {iv.status || 'SCHEDULED'}
+                        </span>
+                        <h3 className="text-xl font-extrabold text-slate-900 mt-2">
+                          {iv.title} — {iv.job?.title || 'Open Role'}
+                        </h3>
+                        <p className="text-xs text-slate-600 mt-1 flex items-center gap-2">
+                          <Calendar className="w-4 h-4 text-purple-600" />
+                          {iv.scheduledStart
+                            ? new Date(iv.scheduledStart).toLocaleString()
+                            : 'Scheduled time TBD'}
+                        </p>
+                      </div>
+
+                      {iv.locationOrLink && (
+                        <Button
+                          variant="primary"
+                          size="md"
+                          onClick={() => window.open(iv.locationOrLink, '_blank', 'noopener,noreferrer')}
+                          leftIcon={<Video className="w-4 h-4" />}
+                        >
+                          Join Meeting
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-purple-200/60 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                      <div>
+                        <span className="text-slate-500 font-semibold">Interviewer:</span>
+                        <p className="font-bold text-slate-800 mt-0.5">
+                          {iv.interviewer?.fullName || 'Assigned Panel'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 font-semibold">Company:</span>
+                        <p className="font-bold text-slate-800 mt-0.5">
+                          {iv.job?.companyName || 'Hiring Team'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Interview Prep Checklist */}
             <div className="border border-slate-200 rounded-xl p-5 space-y-3 bg-slate-50/50">
@@ -1239,7 +1319,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                 </li>
                 <li className="flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-brand-600" />
-                  Prepare 2-3 thoughtful questions about TechCorp's engineering team culture
+                  Review the job description and recent engineering projects before joining
                 </li>
               </ul>
             </div>
@@ -1303,7 +1383,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                     <p className="text-xs font-bold text-slate-800">{job.salary}</p>
 
                     <div className="flex flex-wrap gap-1.5 pt-2">
-                      {job.tags.map((tag) => (
+                      {job.tags.map((tag: string) => (
                         <span
                           key={tag}
                           className="px-2 py-0.5 rounded-md text-2xs font-medium bg-slate-100 text-slate-700"
@@ -1318,19 +1398,22 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                     variant="primary"
                     size="sm"
                     className="w-full text-xs"
+                    disabled={!isCandidateRole}
                     onClick={() => {
                       setSelectedRecommendedJob({
                         id: job.id,
                         title: job.title,
                         company_name: job.company,
                         location: job.location,
-                        department: 'Engineering',
-                        employment_type: 'Full-time',
+                        department: job.department || 'Engineering',
+                        employment_type: job.employmentType || 'Full-time',
+                        salary_min: job.salaryMin,
+                        salary_max: job.salaryMax,
                       });
                       setIsJobModalOpen(true);
                     }}
                   >
-                    1-Click Apply with Master Resume
+                    {isCandidateRole ? 'Apply with Active Resume' : 'Candidate Account Required'}
                   </Button>
                 </div>
               ))}
@@ -1423,7 +1506,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                   <FileText className="w-5 h-5 text-rose-500" />
                   <div>
                     <p className="text-xs font-bold text-slate-800">
-                      {selectedApplication.resumeFileName || (activeResume ? activeResume.fileName : 'Rekha_Sharma_Resume.pdf')}
+                      {selectedApplication.resumeFileName || (activeResume ? activeResume.fileName : 'Uploaded Resume')}
                     </p>
                     <p className="text-2xs text-slate-400">
                       PDF Document • ATS {selectedApplication.atsScore || 96}% Verified
@@ -1451,8 +1534,9 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
           }}
           job={selectedRecommendedJob}
           activeResume={activeResume}
+          onResumeUploaded={(uploaded) => setActiveResume(uploaded)}
           onApplicationSubmitted={(newApp) => {
-            setApplications((prev) => [newApp, ...prev]);
+            setApplications((prev) => [newApp, ...prev.filter((a) => a.jobId !== newApp.jobId)]);
             setActiveTab('applications');
           }}
         />

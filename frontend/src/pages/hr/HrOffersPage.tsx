@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Plus,
   List as ListIcon,
   Layers,
   X,
   FileText,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import {
   OfferDetails,
-  INITIAL_OFFERS,
-  ELIGIBLE_CANDIDATES,
+  OfferCandidate,
   OfferStatsCard,
   OfferListView,
   OfferLetterComposer,
@@ -18,69 +19,190 @@ import {
 } from '../../components/offers';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
+import { apiClient } from '../../services/apiClient';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function toDateInputValue(raw?: string | null, offsetDays = 0): string {
+  if (raw) {
+    const d = new Date(raw);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toISOString().split('T')[0];
+    }
+  }
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().split('T')[0];
+}
+
+function buildBlankDraft(cand?: OfferCandidate | null): OfferDetails {
+  return {
+    id: `DRAFT-${Date.now()}`,
+    applicationId: cand?.applicationId || cand?.id || '',
+    candidateId: cand?.id || '',
+    candidateName: cand?.name || '',
+    candidateEmail: cand?.email || '',
+    candidatePhone: cand?.phone || '',
+    candidateAddress: cand?.address || '',
+    jobTitle: cand?.role || '',
+    department: cand?.department || 'Engineering',
+    employmentType: 'FULL_TIME',
+    workplaceType: 'HYBRID',
+    officeLocation: cand?.location || 'Corporate Headquarters',
+    reportsTo: 'Hiring Manager',
+    reportsToTitle: 'Department Lead',
+    templateId: 'STANDARD_FULLTIME',
+    compensation: {
+      currency: 'USD',
+      baseSalary: 120000,
+      payFrequency: 'ANNUAL',
+      signOnBonus: 0,
+      performanceBonusPercent: 10,
+      equityShares: 0,
+      equityType: 'RSU',
+      equityVesting: '4 years with 1-year cliff (25% at 12 months, quarterly thereafter)',
+      benefitsSummary: [
+        'Comprehensive Medical, Dental, and Vision coverage',
+        'Retirement matching contribution plan',
+        'Flexible Paid Time Off & corporate holidays',
+      ],
+    },
+    startDate: toDateInputValue(null, 28),
+    expirationDate: toDateInputValue(null, 14),
+    issueDate: toDateInputValue(null, 0),
+    status: 'DRAFT',
+    customNotes: '',
+    executiveSignerName: 'Talent Operations',
+    executiveSignerTitle: 'HR & People Leadership',
+  };
+}
+
+function mapApiOfferToDetails(row: any): OfferDetails {
+  const base = buildBlankDraft();
+  return {
+    ...base,
+    id: row.id,
+    applicationId: row.application_id || row.applicationId,
+    candidateId: row.application_id || row.applicationId || row.id,
+    candidateName: row.candidate_name || 'Candidate',
+    candidateEmail: row.candidate_email || '',
+    jobTitle: row.job_title || 'Open Role',
+    department: row.department || 'General',
+    officeLocation: row.company_name || 'Corporate Headquarters',
+    compensation: {
+      ...base.compensation,
+      currency: row.currency || 'USD',
+      baseSalary: Number(row.salary_amount ?? row.salaryAmount ?? 0),
+    },
+    startDate: toDateInputValue(row.start_date || row.startDate, 28),
+    expirationDate: toDateInputValue(row.expires_at || row.expiresAt, 14),
+    issueDate: toDateInputValue(row.issued_at || row.created_at, 0),
+    status: row.status || 'DRAFT',
+    issuedAt: row.issued_at || undefined,
+    acceptedAt: row.status === 'ACCEPTED' ? row.responded_at : undefined,
+    declinedAt: row.status === 'DECLINED' ? row.responded_at : undefined,
+  };
+}
 
 export const HrOffersPage: React.FC = () => {
-  const { success, info } = useToast();
+  const { user, dbUser, loading: authLoading } = useAuth();
+  const { success, error: toastError, info } = useToast();
 
-  const [offers, setOffers] = useState<OfferDetails[]>(INITIAL_OFFERS);
-  const [activeOffer, setActiveOffer] = useState<OfferDetails>(INITIAL_OFFERS[2]); // Samira Khan draft default
+  const [offers, setOffers] = useState<OfferDetails[]>([]);
+  const [availableCandidates, setAvailableCandidates] = useState<OfferCandidate[]>([]);
+  const [activeOffer, setActiveOffer] = useState<OfferDetails>(() => buildBlankDraft());
   const [activeView, setActiveView] = useState<'list' | 'composer'>('list');
+  const [loading, setLoading] = useState<boolean>(true);
   const [isIssueModalOpen, setIsIssueModalOpen] = useState<boolean>(false);
   const [modalPreviewOffer, setModalPreviewOffer] = useState<OfferDetails | null>(null);
 
+  const fetchOffersAndCandidates = useCallback(async () => {
+    if (authLoading || !user) return;
+    setLoading(true);
+    try {
+      const [offersRes, appsRes] = await Promise.all([
+        apiClient.get('/offers'),
+        apiClient.get('/applications', { params: { page: 1, limit: 100 } }),
+      ]);
+
+      const rawOffers = Array.isArray(offersRes.data?.offers)
+        ? offersRes.data.offers
+        : Array.isArray(offersRes.data?.data)
+        ? offersRes.data.data
+        : [];
+      const mappedOffers: OfferDetails[] = rawOffers.map(mapApiOfferToDetails);
+      setOffers(mappedOffers);
+
+      const rawApps = Array.isArray(appsRes.data?.data) ? appsRes.data.data : [];
+      const stagePriority: Record<string, number> = {
+        SELECTED: 0,
+        OFFERED: 1,
+        INTERVIEW: 2,
+        SCREENING: 3,
+      };
+      const eligibleApps: OfferCandidate[] = rawApps
+        .filter(
+          (app: any) =>
+            UUID_REGEX.test(app.id) &&
+            ['SELECTED', 'OFFERED', 'INTERVIEW', 'SCREENING'].includes(app.currentStage)
+        )
+        .sort(
+          (a: any, b: any) =>
+            (stagePriority[a.currentStage] ?? 9) - (stagePriority[b.currentStage] ?? 9)
+        )
+        .map((app: any) => ({
+          id: app.id,
+          applicationId: app.id,
+          name: app.candidate?.name || 'Applicant',
+          email: app.candidate?.email || '',
+          role: app.job?.title || 'Open Position',
+          department: app.job?.department || 'General',
+          location: app.job?.location || 'Remote',
+          currentStage: app.currentStage,
+        }));
+
+      setAvailableCandidates(eligibleApps);
+
+      if (mappedOffers.length > 0 && !UUID_REGEX.test(activeOffer.id)) {
+        setActiveOffer(mappedOffers[0]);
+      } else if (eligibleApps.length > 0 && !activeOffer.applicationId) {
+        setActiveOffer(buildBlankDraft(eligibleApps[0]));
+      }
+    } catch (err: any) {
+      toastError(
+        err.response?.data?.error?.message || err.message || 'Unable to load offers from server.',
+        'Load Failed'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [authLoading, user, toastError]);
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      fetchOffersAndCandidates();
+    } else if (!authLoading && !user) {
+      setOffers([]);
+      setAvailableCandidates([]);
+      setLoading(false);
+    }
+  }, [authLoading, user?.uid, dbUser?.role, dbUser?.company_id]);
+
   // Switch to composer for new offer
   const handleComposeNew = () => {
-    const newOfferId = `OFF-2026-${Math.floor(100 + Math.random() * 900)}`;
-    const firstCand = ELIGIBLE_CANDIDATES[0];
-    const today = new Date().toISOString().split('T')[0];
-    const expDate = new Date();
-    expDate.setDate(expDate.getDate() + 10);
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() + 28);
-
-    const freshDraft: OfferDetails = {
-      id: newOfferId,
-      candidateId: firstCand.id,
-      candidateName: firstCand.name,
-      candidateEmail: firstCand.email,
-      candidatePhone: firstCand.phone,
-      candidateAddress: firstCand.address,
-      jobTitle: firstCand.role,
-      department: firstCand.department,
-      employmentType: 'FULL_TIME',
-      workplaceType: 'HYBRID',
-      officeLocation: 'Floor 15 Headquarters - San Francisco, CA',
-      reportsTo: 'Ranadeep Saha',
-      reportsToTitle: 'Engineering Director',
-      templateId: 'STANDARD_FULLTIME',
-      compensation: {
-        currency: 'USD',
-        baseSalary: 150000,
-        payFrequency: 'ANNUAL',
-        signOnBonus: 10000,
-        performanceBonusPercent: 15,
-        equityShares: 10000,
-        equityType: 'RSU',
-        equityVesting: '4 years with 1-year cliff (25% at 12 months, quarterly thereafter)',
-        benefitsSummary: [
-          'Comprehensive Medical, Dental, and Vision coverage (100% employer paid)',
-          '401(k) retirement plan with 5% dollar-for-dollar employer match',
-          'Unlimited Flexible Time Off (FTO) & 12 paid corporate holidays',
-          'Annual $3,000 professional learning, certification, and tech budget',
-        ],
-      },
-      startDate: startDate.toISOString().split('T')[0],
-      expirationDate: expDate.toISOString().split('T')[0],
-      issueDate: today,
-      status: 'DRAFT',
-      customNotes: 'Selected based on outstanding architectural design assessment and technical interviews.',
-      executiveSignerName: 'Sarah Jenkins',
-      executiveSignerTitle: 'VP of People & Talent Operations',
-    };
-
+    const preferred =
+      availableCandidates.find((c) => c.currentStage === 'SELECTED') ||
+      availableCandidates[0] ||
+      null;
+    const freshDraft = buildBlankDraft(preferred);
     setActiveOffer(freshDraft);
     setActiveView('composer');
-    info(`Initiated new offer composer for ${firstCand.name}.`, 'Composer Ready');
+    if (preferred) {
+      info(`Initiated new offer composer for ${preferred.name}.`, 'Composer Ready');
+    } else {
+      info('No applications in pipeline yet. Move a candidate to SELECTED before issuing an offer.', 'Composer Ready');
+    }
   };
 
   // Open modal preview from list
@@ -92,7 +214,7 @@ export const HrOffersPage: React.FC = () => {
   const handleSelectEdit = (offer: OfferDetails) => {
     setActiveOffer(offer);
     setActiveView('composer');
-    info(`Editing draft ${offer.id} for ${offer.candidateName}.`, 'Composer Loaded');
+    info(`Loaded offer ${offer.id.slice(0, 8)} for ${offer.candidateName}.`, 'Composer Loaded');
   };
 
   // Open issue modal
@@ -101,39 +223,83 @@ export const HrOffersPage: React.FC = () => {
     setIsIssueModalOpen(true);
   };
 
-  // Confirm issue offer
-  const handleConfirmIssue = async (offerToIssue: OfferDetails) => {
-    const updatedOffer: OfferDetails = {
-      ...offerToIssue,
-      status: 'ISSUED',
-      issuedAt: new Date().toISOString(),
-    };
+  const persistDraftOffer = async (offer: OfferDetails): Promise<OfferDetails> => {
+    const applicationId = offer.applicationId || offer.candidateId;
+    if (!applicationId || !UUID_REGEX.test(applicationId)) {
+      throw new Error('Select a valid candidate application before saving an offer.');
+    }
 
-    setOffers((prev) => {
-      const exists = prev.some((o) => o.id === updatedOffer.id);
-      if (exists) {
-        return prev.map((o) => (o.id === updatedOffer.id ? updatedOffer : o));
-      }
-      return [updatedOffer, ...prev];
+    const res = await apiClient.post('/offers', {
+      application_id: applicationId,
+      salary_amount: Number(offer.compensation.baseSalary),
+      currency: offer.compensation.currency || 'USD',
+      start_date: offer.startDate,
+      expires_at: offer.expirationDate ? `${offer.expirationDate}T23:59:59Z` : undefined,
     });
 
-    setActiveOffer(updatedOffer);
-    success(
-      `Offer letter ${updatedOffer.id} issued to ${updatedOffer.candidateName}. Candidate stage transitioned to 'Offered' and dispatch notification sent.`,
-      'Offer Issued Successfully'
-    );
+    const created = res.data?.offer || res.data?.data;
+    if (!created?.id) {
+      throw new Error('Server did not return a valid offer record.');
+    }
+    return mapApiOfferToDetails({
+      ...created,
+      candidate_name: offer.candidateName,
+      candidate_email: offer.candidateEmail,
+      job_title: offer.jobTitle,
+      department: offer.department,
+      company_name: offer.officeLocation,
+    });
+  };
+
+  // Confirm issue offer
+  const handleConfirmIssue = async (offerToIssue: OfferDetails) => {
+    try {
+      let persisted = offerToIssue;
+      if (!UUID_REGEX.test(offerToIssue.id)) {
+        persisted = await persistDraftOffer(offerToIssue);
+      }
+
+      await apiClient.patch(`/offers/${persisted.id}/issue`);
+      await fetchOffersAndCandidates();
+      setActiveOffer((prev) => ({
+        ...persisted,
+        customNotes: prev.customNotes,
+        status: 'ISSUED',
+        issuedAt: new Date().toISOString(),
+      }));
+      success(
+        `Offer letter issued to ${persisted.candidateName}. Candidate stage transitioned to 'Offered'.`,
+        'Offer Issued Successfully'
+      );
+    } catch (err: any) {
+      const msg =
+        err.response?.data?.error?.message ||
+        err.message ||
+        'Failed to issue offer letter.';
+      toastError(msg, 'Offer Issuance Error');
+      throw err;
+    }
   };
 
   // Save draft
-  const handleSaveDraft = () => {
-    setOffers((prev) => {
-      const exists = prev.some((o) => o.id === activeOffer.id);
-      if (exists) {
-        return prev.map((o) => (o.id === activeOffer.id ? activeOffer : o));
-      }
-      return [activeOffer, ...prev];
-    });
-    success(`Draft ${activeOffer.id} saved successfully.`, 'Draft Saved');
+  const handleSaveDraft = async () => {
+    if (UUID_REGEX.test(activeOffer.id)) {
+      info('Draft offer is already persisted on the server. Click Review & Issue Offer when ready.', 'Already Saved');
+      return;
+    }
+    try {
+      const saved = await persistDraftOffer(activeOffer);
+      await fetchOffersAndCandidates();
+      setActiveOffer(saved);
+      setActiveView('list');
+      success(`Draft saved to database for ${saved.candidateName}.`, 'Draft Saved');
+    } catch (err: any) {
+      const msg =
+        err.response?.data?.error?.message ||
+        err.message ||
+        'Failed to save draft offer.';
+      toastError(msg, 'Save Draft Failed');
+    }
   };
 
   return (
@@ -211,7 +377,12 @@ export const HrOffersPage: React.FC = () => {
       <OfferStatsCard offers={offers} />
 
       {/* Main View Area */}
-      {activeView === 'list' ? (
+      {loading && offers.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-12 flex flex-col items-center justify-center text-slate-500 gap-3">
+          <Loader2 className="w-6 h-6 animate-spin text-brand-600" />
+          <p className="text-sm font-medium">Loading live offers and eligible candidates...</p>
+        </div>
+      ) : activeView === 'list' ? (
         <OfferListView
           offers={offers}
           onSelectPreview={handleSelectPreview}
@@ -220,25 +391,37 @@ export const HrOffersPage: React.FC = () => {
           onComposeNew={handleComposeNew}
         />
       ) : (
-        /* Dual-pane Live Composer & Template Preview Canvas */
-        <div className="flex flex-col xl:grid xl:grid-cols-12 gap-6 min-h-[600px] items-stretch">
-          {/* Left Column: Offer Letter Composer (5 cols on xl) */}
-          <div className="xl:col-span-5 h-[650px] sm:h-[750px] xl:h-[820px]">
-            <OfferLetterComposer
-              currentOffer={activeOffer}
-              onChange={setActiveOffer}
-              onReviewAndIssue={() => setIsIssueModalOpen(true)}
-              onSaveDraft={handleSaveDraft}
-              className="h-full"
-            />
-          </div>
+        <div className="space-y-4">
+          {availableCandidates.length === 0 && (
+            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                No applications are currently in the pipeline for your workspace. Once a candidate applies and reaches <strong>SELECTED</strong> stage, you can draft and issue an offer here.
+              </span>
+            </div>
+          )}
 
-          {/* Right Column: Live Template Preview Canvas (7 cols on xl) */}
-          <div className="xl:col-span-7 h-[650px] sm:h-[750px] xl:h-[820px]">
-            <OfferTemplatePreview
-              offer={activeOffer}
-              className="h-full"
-            />
+          {/* Dual-pane Live Composer & Template Preview Canvas */}
+          <div className="flex flex-col xl:grid xl:grid-cols-12 gap-6 min-h-[600px] items-stretch">
+            {/* Left Column: Offer Letter Composer (5 cols on xl) */}
+            <div className="xl:col-span-5 h-[650px] sm:h-[750px] xl:h-[820px]">
+              <OfferLetterComposer
+                currentOffer={activeOffer}
+                onChange={setActiveOffer}
+                onReviewAndIssue={() => setIsIssueModalOpen(true)}
+                onSaveDraft={handleSaveDraft}
+                availableCandidates={availableCandidates}
+                className="h-full"
+              />
+            </div>
+
+            {/* Right Column: Live Template Preview Canvas (7 cols on xl) */}
+            <div className="xl:col-span-7 h-[650px] sm:h-[750px] xl:h-[820px]">
+              <OfferTemplatePreview
+                offer={activeOffer}
+                className="h-full"
+              />
+            </div>
           </div>
         </div>
       )}

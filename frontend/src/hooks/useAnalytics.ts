@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '../services/apiClient';
+import { useAuth } from '../context/AuthContext';
 
 export interface FunnelStageData {
   stage: string;
@@ -66,6 +67,7 @@ const DEFAULT_METRICS: AnalyticsMetrics = {
 };
 
 export function useAnalytics() {
+  const { user, dbUser, loading: authLoading } = useAuth();
   const [data, setData] = useState<AnalyticsSummary | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,8 +94,9 @@ export function useAnalytics() {
     };
   }, []);
 
-  // Fetch filter options (departments & jobs) on mount
+  // Fetch filter options (departments & jobs) when authenticated
   useEffect(() => {
+    if (authLoading || !user) return;
     async function loadFilterOptions() {
       try {
         const res = await apiClient.get<{ success: boolean; data: FilterOptions }>('/analytics/filters');
@@ -105,7 +108,7 @@ export function useAnalytics() {
       }
     }
     loadFilterOptions();
-  }, []);
+  }, [authLoading, user?.uid, dbUser?.role, dbUser?.company_id]);
 
   // Calculate dates based on preset
   const applyDatePreset = useCallback((preset: DatePreset) => {
@@ -157,6 +160,7 @@ export function useAnalytics() {
   }, []);
 
   const fetchAnalytics = useCallback(async () => {
+    if (authLoading || !user) return;
     setLoading(true);
     setError(null);
 
@@ -177,7 +181,7 @@ export function useAnalytics() {
       }
     } catch (err: any) {
       if (isMountedRef.current) {
-        const msg = err.response?.data?.message || err.message || 'Failed to load recruitment analytics';
+        const msg = err.response?.data?.error?.message || err.response?.data?.message || err.message || 'Failed to load recruitment analytics';
         setError(msg);
       }
     } finally {
@@ -185,11 +189,16 @@ export function useAnalytics() {
         setLoading(false);
       }
     }
-  }, [filters]);
+  }, [filters, authLoading, user]);
 
   useEffect(() => {
-    fetchAnalytics();
-  }, [fetchAnalytics]);
+    if (!authLoading && user) {
+      fetchAnalytics();
+    } else if (!authLoading && !user) {
+      setData(null);
+      setLoading(false);
+    }
+  }, [authLoading, user?.uid, dbUser?.role, dbUser?.company_id, fetchAnalytics]);
 
   return {
     data,

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ROUTES } from '../constants/routes';
 import { Mail, Lock, User, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -8,7 +8,20 @@ import { useAuth } from '../context/AuthContext';
 import { SPRING_GENTLE } from '../components/animations';
 
 export const RegisterPage: React.FC = () => {
-  const [role, setRole] = useState<'CANDIDATE' | 'HR' | 'ADMIN'>('CANDIDATE');
+  const [searchParams] = useSearchParams();
+  const initialRoleParam = (searchParams.get('role') || '').toUpperCase();
+  const defaultRole: 'CANDIDATE' | 'HR' | 'ADMIN' =
+    initialRoleParam === 'HR' || initialRoleParam === 'ADMIN' ? initialRoleParam : 'CANDIDATE';
+
+  const [role, setRole] = useState<'CANDIDATE' | 'HR' | 'ADMIN'>(defaultRole);
+
+  useEffect(() => {
+    const param = (searchParams.get('role') || '').toUpperCase();
+    if (param === 'CANDIDATE' || param === 'HR' || param === 'ADMIN') {
+      setRole(param);
+    }
+  }, [searchParams]);
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -21,6 +34,13 @@ export const RegisterPage: React.FC = () => {
 
   const { signUp, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
+
+  const resolveDestination = (resolvedRole?: string): string => {
+    const r = (resolvedRole || role).toUpperCase();
+    if (r === 'ADMIN' || r === 'SUPER_ADMIN') return ROUTES.ADMIN;
+    if (r === 'HR' || r === 'RECRUITER') return ROUTES.HR_PIPELINE;
+    return ROUTES.CANDIDATE;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,9 +58,10 @@ export const RegisterPage: React.FC = () => {
 
     setLoading(true);
     try {
-      await signUp(formData.email, formData.password, formData.name, role);
-      setSuccessMessage(`Account created successfully for ${formData.email} as ${role}!`);
-      navigate(ROUTES.HOME, { replace: true });
+      const createdUser = await signUp(formData.email.trim(), formData.password, formData.name.trim(), role);
+      const actualRole = (createdUser?.role || role).toUpperCase();
+      setSuccessMessage(`Account created successfully for ${formData.email.trim()} as ${actualRole}!`);
+      navigate(resolveDestination(actualRole), { replace: true });
     } catch (err: any) {
       setErrorMessage(err.message || 'Registration failed. Please try again.');
     } finally {
@@ -52,9 +73,10 @@ export const RegisterPage: React.FC = () => {
     setErrorMessage(null);
     setLoading(true);
     try {
-      await signInWithGoogle(role);
-      setSuccessMessage(`Registered via Google OAuth as ${role}`);
-      navigate(ROUTES.HOME, { replace: true });
+      const createdUser = await signInWithGoogle(role);
+      const actualRole = (createdUser?.role || role).toUpperCase();
+      setSuccessMessage(`Registered via Google OAuth as ${actualRole}`);
+      navigate(resolveDestination(actualRole), { replace: true });
     } catch (err: any) {
       setErrorMessage(err.message || 'Google registration failed');
     } finally {
@@ -148,7 +170,7 @@ export const RegisterPage: React.FC = () => {
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
             />
           </svg>
-          Sign up with Google
+          Sign up with Google as {role === 'HR' ? 'HR' : role === 'ADMIN' ? 'Admin' : 'Candidate'}
         </button>
 
         <div className="relative flex items-center justify-center">

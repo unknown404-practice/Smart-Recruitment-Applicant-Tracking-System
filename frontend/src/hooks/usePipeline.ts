@@ -1,170 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../services/apiClient';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import {
   ApplicationStage,
   PipelineApplication,
   ALLOWED_NEXT_STAGES,
 } from '../components/pipeline/types';
 
-// Fallback seed data in case API endpoint is booting or backend is offline
-const INITIAL_DEMO_PIPELINE: PipelineApplication[] = [
-  {
-    id: 'app-seed-01',
-    jobId: 'job-seed-01',
-    candidateId: 'cand-01',
-    resumeId: 'resume-01',
-    currentStage: 'APPLIED',
-    appliedAt: '2026-11-12T08:30:00Z',
-    updatedAt: '2026-11-12T08:30:00Z',
-    matchScore: 92,
-    candidate: {
-      id: 'cand-01',
-      name: 'Alex Morgan',
-      email: 'alex.morgan@example.com',
-      headline: 'Senior Full Stack Engineer',
-      skills: ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
-    },
-    job: {
-      id: 'job-seed-01',
-      title: 'Senior Full Stack Engineer',
-      department: 'Engineering',
-      location: 'Remote',
-      companyName: 'TechCorp Solutions',
-    },
-    resumeFileName: 'Alex_Morgan_Resume.pdf',
-  },
-  {
-    id: 'app-seed-02',
-    jobId: 'job-seed-02',
-    candidateId: 'cand-02',
-    resumeId: 'resume-02',
-    currentStage: 'APPLIED',
-    appliedAt: '2026-11-12T11:45:00Z',
-    updatedAt: '2026-11-12T11:45:00Z',
-    matchScore: 88,
-    candidate: {
-      id: 'cand-02',
-      name: 'Samira Khan',
-      email: 'samira.khan@example.com',
-      headline: 'DevOps & Cloud Architect',
-      skills: ['Kubernetes', 'AWS', 'Terraform', 'Docker'],
-    },
-    job: {
-      id: 'job-seed-02',
-      title: 'DevOps Architect',
-      department: 'Infrastructure',
-      location: 'New York, NY',
-      companyName: 'TechCorp Solutions',
-    },
-    resumeFileName: 'Samira_Cloud_CV.pdf',
-  },
-  {
-    id: 'app-seed-03',
-    jobId: 'job-seed-01',
-    candidateId: 'cand-03',
-    resumeId: 'resume-03',
-    currentStage: 'SCREENING',
-    appliedAt: '2026-11-11T14:15:00Z',
-    updatedAt: '2026-11-12T10:00:00Z',
-    matchScore: 85,
-    candidate: {
-      id: 'cand-03',
-      name: 'David Lee',
-      email: 'david.lee@example.com',
-      headline: 'Frontend React Specialist',
-      skills: ['TypeScript', 'Next.js', 'Tailwind CSS'],
-    },
-    job: {
-      id: 'job-seed-01',
-      title: 'Senior Full Stack Engineer',
-      department: 'Engineering',
-      location: 'Remote',
-      companyName: 'TechCorp Solutions',
-    },
-    resumeFileName: 'David_Lee_Frontend.pdf',
-  },
-  {
-    id: 'app-seed-04',
-    jobId: 'job-seed-03',
-    candidateId: 'cand-04',
-    resumeId: 'resume-04',
-    currentStage: 'INTERVIEW',
-    appliedAt: '2026-11-10T09:20:00Z',
-    updatedAt: '2026-11-12T16:00:00Z',
-    matchScore: 96,
-    candidate: {
-      id: 'cand-04',
-      name: 'Elena Rostova',
-      email: 'elena.rostova@example.com',
-      headline: 'Principal Product Designer',
-      skills: ['Figma', 'Design Systems', 'User Research'],
-    },
-    job: {
-      id: 'job-seed-03',
-      title: 'Principal Product Designer',
-      department: 'Design',
-      location: 'San Francisco, CA',
-      companyName: 'TechCorp Solutions',
-    },
-    resumeFileName: 'Elena_Design_Portfolio.pdf',
-  },
-  {
-    id: 'app-seed-05',
-    jobId: 'job-seed-02',
-    candidateId: 'cand-05',
-    resumeId: 'resume-05',
-    currentStage: 'SELECTED',
-    appliedAt: '2026-11-09T13:00:00Z',
-    updatedAt: '2026-11-12T18:00:00Z',
-    matchScore: 91,
-    candidate: {
-      id: 'cand-05',
-      name: 'Carlos Mendez',
-      email: 'carlos.mendez@example.com',
-      headline: 'Senior Cloud Reliability Engineer',
-      skills: ['GCP', 'PostgreSQL', 'Python', 'Go'],
-    },
-    job: {
-      id: 'job-seed-02',
-      title: 'DevOps Architect',
-      department: 'Infrastructure',
-      location: 'New York, NY',
-      companyName: 'TechCorp Solutions',
-    },
-    resumeFileName: 'Carlos_Mendez_SRE.pdf',
-  },
-  {
-    id: 'app-seed-06',
-    jobId: 'job-seed-01',
-    candidateId: 'cand-06',
-    resumeId: 'resume-06',
-    currentStage: 'OFFERED',
-    appliedAt: '2026-11-08T10:30:00Z',
-    updatedAt: '2026-11-13T09:00:00Z',
-    matchScore: 94,
-    candidate: {
-      id: 'cand-06',
-      name: 'Zack Taylor',
-      email: 'zack.taylor@example.com',
-      headline: 'Lead Software Architect',
-      skills: ['Microservices', 'Node.js', 'Distributed Systems'],
-    },
-    job: {
-      id: 'job-seed-01',
-      title: 'Senior Full Stack Engineer',
-      department: 'Engineering',
-      location: 'Remote',
-      companyName: 'TechCorp Solutions',
-    },
-    resumeFileName: 'Zack_Taylor_Architect.pdf',
-  },
-];
-
 export const usePipeline = () => {
   const toast = useToast();
-  const [applications, setApplications] = useState<PipelineApplication[]>(INITIAL_DEMO_PIPELINE);
-  const [loading, setLoading] = useState<boolean>(false);
+  const { user, dbUser, loading: authLoading } = useAuth();
+  const [applications, setApplications] = useState<PipelineApplication[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [updatingAppId, setUpdatingAppId] = useState<string | null>(null);
   const [isDownloadingResume, setIsDownloadingResume] = useState<boolean>(false);
   const [selectedDossierApp, setSelectedDossierApp] = useState<PipelineApplication | null>(null);
@@ -175,6 +23,9 @@ export const usePipeline = () => {
    * Fetches applications for the hiring pipeline
    */
   const fetchPipeline = useCallback(async (filters?: { jobId?: string; stage?: string; search?: string }) => {
+    if (authLoading || !user) {
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -184,19 +35,28 @@ export const usePipeline = () => {
       if (filters?.search && filters.search.trim()) params.search = filters.search.trim();
 
       const res = await apiClient.get('/applications', { params });
-      if (res.data?.success && Array.isArray(res.data?.data) && res.data.data.length > 0) {
+      if (res.data?.success && Array.isArray(res.data?.data)) {
         setApplications(res.data.data);
+      } else {
+        setApplications([]);
       }
-    } catch {
-      // Keep demo applications available as reliable fallback
+    } catch (err: any) {
+      const msg = err.response?.data?.error?.message || err.message || 'Failed to load pipeline applications';
+      setError(msg);
+      setApplications([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [authLoading, user]);
 
   useEffect(() => {
-    fetchPipeline();
-  }, [fetchPipeline]);
+    if (!authLoading && user) {
+      fetchPipeline();
+    } else if (!authLoading && !user) {
+      setApplications([]);
+      setLoading(false);
+    }
+  }, [authLoading, user, dbUser?.role, dbUser?.company_id, fetchPipeline]);
 
   /**
    * Opens candidate dossier drawer and fetches chronological audit timeline

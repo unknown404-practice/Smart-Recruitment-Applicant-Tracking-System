@@ -39,15 +39,27 @@ apiClient.interceptors.request.use(
 );
 
 /**
- * Response interceptor: handles global errors and 401 unauthenticated signals
+ * Response interceptor: silently refreshes expired Firebase ID token once on 401
+ * without interrupting the user with session timeout popups.
  */
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      console.warn('[ApiClient] Unauthorized request. Token may be expired or revoked.');
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('ats:auth-unauthorized'));
+  async (error) => {
+    const originalRequest = error?.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && auth.currentUser) {
+      originalRequest._retry = true;
+      try {
+        const refreshedToken = await auth.currentUser.getIdToken(true);
+        if (refreshedToken) {
+          if (originalRequest.headers && typeof (originalRequest.headers as any).set === 'function') {
+            (originalRequest.headers as any).set('Authorization', `Bearer ${refreshedToken}`);
+          } else if (originalRequest.headers) {
+            (originalRequest.headers as any).Authorization = `Bearer ${refreshedToken}`;
+          }
+          return apiClient(originalRequest);
+        }
+      } catch (refreshError) {
+        console.warn('[ApiClient] Silent Firebase token refresh failed:', refreshError);
       }
     }
     return Promise.reject(error);

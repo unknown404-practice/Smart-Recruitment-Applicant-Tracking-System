@@ -14,37 +14,14 @@ export interface InAppNotification {
   metadata?: Record<string, any>;
 }
 
-const FALLBACK_IN_APP_NOTIFICATIONS: InAppNotification[] = [
-  {
-    id: 'notif-mock-1',
-    eventType: 'INTERVIEW_SCHEDULED',
-    subject: 'Technical Round 1 Scheduled',
-    contentBody: 'Your Technical System Design round is scheduled for Nov 14 at 14:00 UTC.',
-    status: 'SENT',
-    isRead: false,
-    createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-    metadata: { route: '/candidate/interviews' },
-  },
-  {
-    id: 'notif-mock-2',
-    eventType: 'APPLICATION_RECEIVED',
-    subject: 'Application Under Review',
-    contentBody: 'Our talent team is actively reviewing your resume and engineering portfolio.',
-    status: 'SENT',
-    isRead: false,
-    createdAt: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
-    metadata: { route: '/candidate/applications' },
-  },
-];
-
 export const useNotifications = () => {
-  const { user } = useAuth();
+  const { user, dbUser, loading: authLoading } = useAuth();
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(false);
 
   const fetchNotifications = useCallback(async () => {
-    if (!user) {
+    if (authLoading || !user || !dbUser?.id) {
       setNotifications([]);
       setUnreadCount(0);
       return;
@@ -58,13 +35,12 @@ export const useNotifications = () => {
         setUnreadCount(res.data.unreadCount || 0);
       }
     } catch {
-      // Fallback for offline / emulator demo mode
-      setNotifications(FALLBACK_IN_APP_NOTIFICATIONS);
-      setUnreadCount(FALLBACK_IN_APP_NOTIFICATIONS.filter((n) => !n.isRead).length);
+      setNotifications([]);
+      setUnreadCount(0);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [authLoading, user, dbUser?.id]);
 
   useEffect(() => {
     fetchNotifications();

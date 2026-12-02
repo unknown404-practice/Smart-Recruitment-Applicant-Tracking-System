@@ -80,7 +80,7 @@ useEffect(() => {
       const res = await apiClient.post('/applications', payload);
       toast.success('Your application has been received!', 'Application Submitted');
       await fetchApplications();
-      return res.data?.application;
+      return res.data?.data || res.data?.application;
     } catch (err: any) {
       if (err.response?.status === 409) {
         toast.info('You have already applied for this opening.', 'Application Exists');

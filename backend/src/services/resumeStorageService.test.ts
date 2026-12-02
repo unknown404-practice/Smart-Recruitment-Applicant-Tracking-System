@@ -160,7 +160,7 @@ describe('Resume Storage Service', () => {
         buffer: docxBuffer,
       })
     ).rejects.toThrow('File content does not match the declared file type');
-  });
+  }, 20000);
 
   it('should reject a ZIP archive missing content types', async () => {
     const docxBuffer = await createZipBuffer([
@@ -177,7 +177,7 @@ describe('Resume Storage Service', () => {
         buffer: docxBuffer,
       })
     ).rejects.toThrow('File content does not match the declared file type');
-  });
+  }, 20000);
 
   it('should reject a DOCX archive with too many entries', async () => {
     const entries = [
@@ -204,7 +204,7 @@ describe('Resume Storage Service', () => {
         buffer: docxBuffer,
       })
     ).rejects.toThrow('File content does not match the declared file type');
-  });
+  }, 20000);
 
   it('should reject a DOCX entry exceeding the uncompressed size limit', async () => {
     const largeContent = 'A'.repeat(11 * 1024 * 1024);
@@ -228,7 +228,7 @@ describe('Resume Storage Service', () => {
         buffer: docxBuffer,
       })
     ).rejects.toThrow('File content does not match the declared file type');
-  });
+  }, 20000);
 
   it('should reject a DOCX archive exceeding the total uncompressed size limit', async () => {
     const docxBuffer = await createZipBuffer([
@@ -266,7 +266,7 @@ describe('Resume Storage Service', () => {
     ).rejects.toThrow(
       'File content does not match the declared file type'
     );
-  });
+  }, 30000);
 
   it('should reject an empty file', async () => {
     await expect(

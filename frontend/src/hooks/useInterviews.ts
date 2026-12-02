@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../services/apiClient';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -20,21 +21,46 @@ export interface Interviewer {
   id: string;
   name: string;
   email: string;
+  role?: string;
 }
 
 export interface InterviewRecord {
   id: string;
-  application_id: string;
+  applicationId?: string;
+  application_id?: string;
   title: string;
   description?: string | null;
-  scheduled_start: string;
-  scheduled_end: string;
+  scheduledStart?: string;
+  scheduled_start?: string;
+  scheduledEnd?: string;
+  scheduled_end?: string;
+  locationOrLink?: string | null;
   location_or_link?: string | null;
   status: string;
+  rescheduleCount?: number;
+  reschedule_count?: number;
+  interviewerId?: string | null;
   interviewer_id?: string | null;
   interviewer_name?: string | null;
   candidate_name?: string;
   job_title?: string;
+  interviewer?: {
+    id?: string;
+    fullName?: string;
+    email?: string;
+  };
+  candidate?: {
+    id?: string;
+    fullName?: string;
+    email?: string;
+  };
+  job?: {
+    id?: string;
+    title?: string;
+    department?: string;
+    location?: string;
+    companyName?: string;
+  };
 }
 
 export interface ScheduleInterviewInput {
@@ -69,8 +95,10 @@ export const useInterviews = () => {
   const [error, setError] = useState<string | null>(null);
 
   const toast = useToast();
+  const { user, dbUser, loading: authLoading } = useAuth();
 
   const fetchInterviews = useCallback(async () => {
+    if (authLoading || !user) return;
     try {
       const response = await apiClient.get('/interviews');
       setInterviews(Array.isArray(response.data?.data) ? response.data.data : []);
@@ -86,9 +114,10 @@ export const useInterviews = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [authLoading, user]);
 
   const fetchInterviewOptions = useCallback(async () => {
+    if (authLoading || !user) return;
     setLoadingOptions(true);
 
     const [interviewerResult, applicationResult] = await Promise.allSettled([
@@ -103,10 +132,6 @@ export const useInterviews = () => {
       );
     } else {
       setInterviewers([]);
-      console.error(
-        'Failed to load interviewers:',
-        interviewerResult.reason
-      );
     }
 
     if (applicationResult.status === 'fulfilled') {
@@ -123,10 +148,6 @@ export const useInterviews = () => {
       );
     } else {
       setApplications([]);
-      console.error(
-        'Failed to load applications:',
-        applicationResult.reason
-      );
     }
 
     if (
@@ -139,12 +160,20 @@ export const useInterviews = () => {
     }
 
     setLoadingOptions(false);
-  }, []);
+  }, [authLoading, user]);
 
   useEffect(() => {
-    fetchInterviews();
-    fetchInterviewOptions();
-  }, [fetchInterviews, fetchInterviewOptions]);
+    if (!authLoading && user) {
+      fetchInterviews();
+      fetchInterviewOptions();
+    } else if (!authLoading && !user) {
+      setInterviews([]);
+      setInterviewers([]);
+      setApplications([]);
+      setLoading(false);
+      setLoadingOptions(false);
+    }
+  }, [authLoading, user, dbUser?.role, dbUser?.company_id, fetchInterviews, fetchInterviewOptions]);
 
   const scheduleInterview = useCallback(
     async (payload: ScheduleInterviewInput): Promise<InterviewRecord> => {

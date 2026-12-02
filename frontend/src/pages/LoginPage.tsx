@@ -5,6 +5,7 @@ import { ROUTES } from '../constants/routes';
 import { Mail, Lock, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Button, Input, Modal, Badge, Logo } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { isEmulatorActive } from '../config/firebaseClient';
 import { SPRING_GENTLE } from '../components/animations';
 
 export const LoginPage: React.FC = () => {
@@ -24,7 +25,23 @@ export const LoginPage: React.FC = () => {
   const { signIn, signInWithGoogle, resetPassword } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as any)?.from?.pathname || ROUTES.HOME;
+  const requestedFrom = (location.state as any)?.from?.pathname as string | undefined;
+
+  const resolvePostLoginRoute = (userRole?: string): string => {
+    const normalized = (userRole || role).toUpperCase();
+    if (requestedFrom && requestedFrom !== ROUTES.LOGIN && requestedFrom !== ROUTES.REGISTER) {
+      if (requestedFrom.startsWith('/admin') && normalized !== 'ADMIN' && normalized !== 'SUPER_ADMIN') {
+        return ROUTES.HOME;
+      }
+      if (requestedFrom.startsWith('/hr') && !['HR', 'RECRUITER', 'ADMIN', 'SUPER_ADMIN'].includes(normalized)) {
+        return ROUTES.HOME;
+      }
+      return requestedFrom;
+    }
+    if (normalized === 'ADMIN' || normalized === 'SUPER_ADMIN') return ROUTES.ADMIN;
+    if (normalized === 'HR' || normalized === 'RECRUITER') return ROUTES.HR_PIPELINE;
+    return ROUTES.CANDIDATE;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,9 +49,10 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      await signIn(email, password, role);
-      setSuccessMessage(`Signed in successfully as ${email}`);
-      navigate(from, { replace: true });
+      const syncedUser = await signIn(email.trim(), password, role);
+      const actualRole = (syncedUser?.role || role).toUpperCase();
+      setSuccessMessage(`Signed in successfully as ${email.trim()} (${actualRole})`);
+      navigate(resolvePostLoginRoute(actualRole), { replace: true });
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to sign in. Please verify your credentials.');
     } finally {
@@ -46,9 +64,10 @@ export const LoginPage: React.FC = () => {
     setErrorMessage(null);
     setLoading(true);
     try {
-      await signInWithGoogle(role);
-      setSuccessMessage(`Signed in via Google OAuth as ${role}`);
-      navigate(from, { replace: true });
+      const syncedUser = await signInWithGoogle(role);
+      const actualRole = (syncedUser?.role || role).toUpperCase();
+      setSuccessMessage(`Signed in via Google OAuth as ${actualRole}`);
+      navigate(resolvePostLoginRoute(actualRole), { replace: true });
     } catch (err: any) {
       setErrorMessage(err.message || 'Google sign-in failed');
     } finally {
@@ -92,13 +111,17 @@ export const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Emulator notice banner */}
+        {/* Firebase status notice banner */}
         <div className="p-3 rounded-xl bg-brand-50/70 border border-brand-100 flex items-center justify-between text-xs text-brand-800">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-brand-600 shrink-0" />
-            <span>Firebase Auth Emulator Active</span>
+            <span>
+              {isEmulatorActive() ? 'Firebase Auth Emulator Active' : 'Secured by Firebase Authentication'}
+            </span>
           </div>
-          <Badge variant="primary" size="sm">port 9099</Badge>
+          <Badge variant="primary" size="sm">
+            {isEmulatorActive() ? 'Local Emulator' : 'Global Auth'}
+          </Badge>
         </div>
 
         {/* Error Banner */}
@@ -133,19 +156,7 @@ export const LoginPage: React.FC = () => {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => {
-                  setRole(item.id);
-                  if (item.id === 'CANDIDATE') {
-                    setEmail('candidate@ats.local');
-                    setPassword('CandidatePassword123!');
-                  } else if (item.id === 'HR') {
-                    setEmail('hr@ats.local');
-                    setPassword('HrPassword123!');
-                  } else if (item.id === 'ADMIN') {
-                    setEmail('admin@ats.local');
-                    setPassword('AdminPassword123!');
-                  }
-                }}
+                onClick={() => setRole(item.id)}
                 className={`py-2 text-xs font-medium rounded-md transition ${
                   role === item.id
                     ? 'bg-white text-brand-700 shadow-sm font-semibold'
@@ -169,8 +180,8 @@ export const LoginPage: React.FC = () => {
                   setPassword('CandidatePassword123!');
                   try {
                     setLoading(true);
-                    await signIn('candidate@ats.local', 'CandidatePassword123!', 'CANDIDATE');
-                    navigate(from, { replace: true });
+                    const syncedUser = await signIn('candidate@ats.local', 'CandidatePassword123!', 'CANDIDATE');
+                    navigate(resolvePostLoginRoute(syncedUser?.role || 'CANDIDATE'), { replace: true });
                   } catch (err: any) {
                     setErrorMessage(err.message || 'Candidate sign in failed');
                   } finally {
@@ -179,7 +190,7 @@ export const LoginPage: React.FC = () => {
                 }}
                 className="px-2 py-0.5 rounded text-2xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
               >
-                👤 Candidate
+                Candidate
               </button>
               <button
                 type="button"
@@ -189,8 +200,8 @@ export const LoginPage: React.FC = () => {
                   setPassword('HrPassword123!');
                   try {
                     setLoading(true);
-                    await signIn('hr@ats.local', 'HrPassword123!', 'HR');
-                    navigate(from, { replace: true });
+                    const syncedUser = await signIn('hr@ats.local', 'HrPassword123!', 'HR');
+                    navigate(resolvePostLoginRoute(syncedUser?.role || 'HR'), { replace: true });
                   } catch (err: any) {
                     setErrorMessage(err.message || 'HR sign in failed');
                   } finally {
@@ -199,7 +210,7 @@ export const LoginPage: React.FC = () => {
                 }}
                 className="px-2 py-0.5 rounded text-2xs font-medium bg-blue-50 hover:bg-blue-100 text-blue-700 transition"
               >
-                💼 HR Lead
+                HR Lead
               </button>
               <button
                 type="button"
@@ -209,8 +220,8 @@ export const LoginPage: React.FC = () => {
                   setPassword('AdminPassword123!');
                   try {
                     setLoading(true);
-                    await signIn('admin@ats.local', 'AdminPassword123!', 'ADMIN');
-                    navigate(from, { replace: true });
+                    const syncedUser = await signIn('admin@ats.local', 'AdminPassword123!', 'ADMIN');
+                    navigate(resolvePostLoginRoute(syncedUser?.role || 'ADMIN'), { replace: true });
                   } catch (err: any) {
                     setErrorMessage(err.message || 'Admin sign in failed');
                   } finally {
@@ -219,7 +230,7 @@ export const LoginPage: React.FC = () => {
                 }}
                 className="px-2 py-0.5 rounded text-2xs font-medium bg-purple-50 hover:bg-purple-100 text-purple-700 transition"
               >
-                🛡️ Super Admin
+                Super Admin
               </button>
             </div>
           </div>
@@ -299,8 +310,8 @@ export const LoginPage: React.FC = () => {
 
         <p className="text-center text-xs text-slate-500">
           Don't have an account?{' '}
-          <Link to={ROUTES.REGISTER} className="text-brand-600 font-semibold hover:underline">
-            Register here
+          <Link to={`${ROUTES.REGISTER}?role=${role}`} className="text-brand-600 font-semibold hover:underline">
+            Register with any email
           </Link>
         </p>
       </motion.div>
