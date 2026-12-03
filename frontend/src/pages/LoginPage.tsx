@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ROUTES } from '../constants/routes';
-import { Mail, Lock, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { Button, Input, Modal, Badge, Logo } from '../components/ui';
+import { Mail, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Button, Input, Modal, Logo } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { SPRING_GENTLE } from '../components/animations';
 
@@ -95,17 +95,6 @@ export const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        {/* JWT authentication security banner */}
-        <div className="p-3 rounded-xl bg-brand-50/70 border border-brand-100 flex items-center justify-between text-xs text-brand-800">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-brand-600 shrink-0" />
-            <span>Secured by HS256 JWT Authentication</span>
-          </div>
-          <Badge variant="primary" size="sm">
-            JWT + scrypt
-          </Badge>
-        </div>
-
         {/* Error Banner */}
         {errorMessage && (
           <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
@@ -148,73 +137,6 @@ export const LoginPage: React.FC = () => {
                 {item.label}
               </button>
             ))}
-          </div>
-
-          {/* Quick Demo 1-Click Access */}
-          <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between gap-1.5">
-            <span className="text-2xs font-semibold text-slate-400 uppercase tracking-wider">Demo Quick:</span>
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                onClick={async () => {
-                  setRole('CANDIDATE');
-                  setEmail('candidate@ats.local');
-                  setPassword('CandidatePassword123!');
-                  try {
-                    setLoading(true);
-                    const syncedUser = await signIn('candidate@ats.local', 'CandidatePassword123!', 'CANDIDATE');
-                    navigate(resolvePostLoginRoute(syncedUser?.role || 'CANDIDATE'), { replace: true });
-                  } catch (err: any) {
-                    setErrorMessage(err.message || 'Candidate sign in failed');
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
-                className="px-2 py-0.5 rounded text-2xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-              >
-                Candidate
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  setRole('HR');
-                  setEmail('hr@ats.local');
-                  setPassword('HrPassword123!');
-                  try {
-                    setLoading(true);
-                    const syncedUser = await signIn('hr@ats.local', 'HrPassword123!', 'HR');
-                    navigate(resolvePostLoginRoute(syncedUser?.role || 'HR'), { replace: true });
-                  } catch (err: any) {
-                    setErrorMessage(err.message || 'HR sign in failed');
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
-                className="px-2 py-0.5 rounded text-2xs font-medium bg-blue-50 hover:bg-blue-100 text-blue-700 transition"
-              >
-                HR Lead
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  setRole('ADMIN');
-                  setEmail('admin@ats.local');
-                  setPassword('AdminPassword123!');
-                  try {
-                    setLoading(true);
-                    const syncedUser = await signIn('admin@ats.local', 'AdminPassword123!', 'ADMIN');
-                    navigate(resolvePostLoginRoute(syncedUser?.role || 'ADMIN'), { replace: true });
-                  } catch (err: any) {
-                    setErrorMessage(err.message || 'Admin sign in failed');
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
-                className="px-2 py-0.5 rounded text-2xs font-medium bg-purple-50 hover:bg-purple-100 text-purple-700 transition"
-              >
-                Super Admin
-              </button>
-            </div>
           </div>
         </div>
 
