@@ -17,7 +17,7 @@
     "typescript"
   ],
   "author": "Smart ATS Team",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@types/multer": "^2.3.0",
     "@types/pg": "^8.23.1",

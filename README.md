@@ -14,7 +14,7 @@
     <img src="https://img.shields.io/badge/PostgreSQL-15.10-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 15" />
     <img src="https://img.shields.io/badge/Docker-Compose_Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Ready" />
     <img src="https://img.shields.io/badge/Auth-HS256_JWT_+_scrypt-6366F1?style=for-the-badge&logo=jsonwebtokens&logoColor=white" alt="JWT Auth" />
-    <img src="https://img.shields.io/badge/License-ISC-F59E0B?style=for-the-badge" alt="ISC License" />
+    <img src="https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge" alt="MIT License" />
   </p>
 </div>
 
@@ -324,5 +324,5 @@ docker compose ps
 ---
 
 <div align="center">
-  Built with Express, TypeScript, PostgreSQL, React, Vite, and Docker. Licensed under the ISC License.
+  Built with Express, TypeScript, PostgreSQL, React, Vite, and Docker. Licensed under the [MIT License](LICENSE).
 </div>
