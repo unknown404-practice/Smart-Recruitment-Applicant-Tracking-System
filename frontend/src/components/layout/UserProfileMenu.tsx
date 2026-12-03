@@ -123,23 +123,27 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({ user, onLogout
 
           {/* Quick Links */}
           <div className="py-1">
-            <Link
-              to={ROUTES.CANDIDATE}
-              onClick={() => setDropdownOpen(false)}
-              className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-brand-600 transition"
-            >
-              <User className="w-4 h-4 text-slate-400" />
-              Candidate Profile
-            </Link>
+            {role === 'CANDIDATE' && (
+              <>
+                <Link
+                  to={ROUTES.CANDIDATE}
+                  onClick={() => setDropdownOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-brand-600 transition"
+                >
+                  <User className="w-4 h-4 text-slate-400" />
+                  Candidate Profile
+                </Link>
 
-            <Link
-              to={ROUTES.CANDIDATE_OFFERS}
-              onClick={() => setDropdownOpen(false)}
-              className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-emerald-600 transition"
-            >
-              <Gift className="w-4 h-4 text-emerald-500" />
-              Offers & Onboarding
-            </Link>
+                <Link
+                  to={ROUTES.CANDIDATE_OFFERS}
+                  onClick={() => setDropdownOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-emerald-600 transition"
+                >
+                  <Gift className="w-4 h-4 text-emerald-500" />
+                  Offers &amp; Onboarding
+                </Link>
+              </>
+            )}
 
             {role !== 'CANDIDATE' && (
               <Link

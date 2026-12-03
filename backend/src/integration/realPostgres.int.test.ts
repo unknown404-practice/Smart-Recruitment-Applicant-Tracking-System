@@ -230,4 +230,42 @@ describe('Real PostgreSQL Integration Suite (DB-01..04, SEC-02..03, BE-03, BE-07
     await pool.query('DELETE FROM applications WHERE id = $1', [app2Id]);
     await pool.query('DELETE FROM jobs WHERE id = $1', [job2Id]);
   });
+
+  test('FINAL-BE-02 & FINAL-BE-03: resetPassword is single-use atomic and candidate seekingStatus persists in PostgreSQL', async () => {
+    // 1. Verify seeking_status persists via PUT /api/candidates/me -> GET /api/candidates/me
+    const putRes = await request(app)
+      .put('/api/candidates/me')
+      .set('Authorization', `Bearer ${candToken}`)
+      .send({ seekingStatus: 'OPEN_TO_OFFERS' });
+    expect(putRes.status).toBe(200);
+    expect(putRes.body.profile.seekingStatus).toBe('OPEN_TO_OFFERS');
+
+    const getRes = await request(app)
+      .get('/api/candidates/me')
+      .set('Authorization', `Bearer ${candToken}`);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.profile.seekingStatus).toBe('OPEN_TO_OFFERS');
+
+    // 2. Verify atomic single-use password reset token
+    const rawToken = `reset-int-token-${Date.now()}`;
+    const crypto = await import('crypto');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    await pool.query(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
+      [candUserId, tokenHash]
+    );
+
+    const firstReset = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: rawToken, newPassword: 'NewStrongPassword123!' });
+    expect(firstReset.status).toBe(200);
+
+    const secondReset = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: rawToken, newPassword: 'AnotherPassword123!' });
+    expect(secondReset.status).toBe(400);
+
+    await pool.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [candUserId]);
+  });
 });

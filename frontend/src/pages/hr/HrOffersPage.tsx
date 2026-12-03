@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Plus,
   List as ListIcon,
@@ -116,6 +116,8 @@ export const HrOffersPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [isIssueModalOpen, setIsIssueModalOpen] = useState<boolean>(false);
   const [modalPreviewOffer, setModalPreviewOffer] = useState<OfferDetails | null>(null);
+  const activeOfferRef = useRef(activeOffer);
+  activeOfferRef.current = activeOffer;
 
   const fetchOffersAndCandidates = useCallback(async () => {
     if (authLoading || !user) return;
@@ -164,9 +166,10 @@ export const HrOffersPage: React.FC = () => {
 
       setAvailableCandidates(eligibleApps);
 
-      if (mappedOffers.length > 0 && !UUID_REGEX.test(activeOffer.id)) {
+      const currentActive = activeOfferRef.current;
+      if (mappedOffers.length > 0 && !UUID_REGEX.test(currentActive.id)) {
         setActiveOffer(mappedOffers[0]);
-      } else if (eligibleApps.length > 0 && !activeOffer.applicationId) {
+      } else if (eligibleApps.length > 0 && !currentActive.applicationId) {
         setActiveOffer(buildBlankDraft(eligibleApps[0]));
       }
     } catch (err: any) {
@@ -187,7 +190,7 @@ export const HrOffersPage: React.FC = () => {
       setAvailableCandidates([]);
       setLoading(false);
     }
-  }, [authLoading, user?.uid, dbUser?.role, dbUser?.company_id]);
+  }, [authLoading, user, dbUser?.role, dbUser?.company_id, fetchOffersAndCandidates]);
 
   // Switch to composer for new offer
   const handleComposeNew = () => {

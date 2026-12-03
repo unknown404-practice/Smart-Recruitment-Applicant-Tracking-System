@@ -67,7 +67,8 @@ interface ToastNotification {
 }
 
 export const AdminPage: React.FC = () => {
-  const { user: authUser, loading: authLoading } = useAuth();
+  const { user: authUser, dbUser, role: authRole, loading: authLoading } = useAuth();
+  const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes((dbUser?.role || authRole || '').toUpperCase());
 
   // ---------------------------------------------------------------------------
   // 1. Initial State Data (aligned with 001_users_companies schema)
@@ -183,17 +184,17 @@ export const AdminPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!authLoading) {
+    if (!authLoading && isAdmin) {
       fetchUsers();
       fetchCompany();
     }
-  }, [authLoading, authUser, fetchUsers, fetchCompany]);
+  }, [authLoading, authUser, isAdmin, fetchUsers, fetchCompany]);
 
   useEffect(() => {
-    if (activeTab === 'users' && !authLoading) {
+    if (activeTab === 'users' && !authLoading && isAdmin) {
       fetchUsers();
     }
-  }, [activeTab, authLoading, fetchUsers]);
+  }, [activeTab, authLoading, isAdmin, fetchUsers]);
 
   // ---------------------------------------------------------------------------
   // 3. User Filtering & Search Logic
@@ -591,77 +592,81 @@ export const AdminPage: React.FC = () => {
             )}
           </button>
 
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`relative px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-colors flex items-center gap-2 ${
-              activeTab === 'users'
-                ? 'bg-brand-50 text-brand-700'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <Users className="w-4 h-4 text-purple-600" />
-            <span>User Accounts & RBAC</span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
-              {users.length}
-            </span>
-            {activeTab === 'users' && (
-              <motion.span
-                layoutId="admin-active-tab-pill"
-                className="absolute inset-0 rounded-xl border-2 border-brand-500/20 pointer-events-none"
-                transition={SPRING_GENTLE}
-              />
-            )}
-          </button>
+          {isAdmin && (
+            <>
+              <button
+                onClick={() => setActiveTab('users')}
+                className={`relative px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-colors flex items-center gap-2 ${
+                  activeTab === 'users'
+                    ? 'bg-brand-50 text-brand-700'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Users className="w-4 h-4 text-purple-600" />
+                <span>User Accounts &amp; RBAC</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                  {users.length}
+                </span>
+                {activeTab === 'users' && (
+                  <motion.span
+                    layoutId="admin-active-tab-pill"
+                    className="absolute inset-0 rounded-xl border-2 border-brand-500/20 pointer-events-none"
+                    transition={SPRING_GENTLE}
+                  />
+                )}
+              </button>
 
-          <button
-            onClick={() => setActiveTab('company')}
-            className={`relative px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-colors flex items-center gap-2 ${
-              activeTab === 'company'
-                ? 'bg-brand-50 text-brand-700'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <Building2 className="w-4 h-4 text-indigo-600" />
-            <span>Company Workspace</span>
-            {activeTab === 'company' && (
-              <motion.span
-                layoutId="admin-active-tab-pill"
-                className="absolute inset-0 rounded-xl border-2 border-brand-500/20 pointer-events-none"
-                transition={SPRING_GENTLE}
-              />
-            )}
-          </button>
+              <button
+                onClick={() => setActiveTab('company')}
+                className={`relative px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-colors flex items-center gap-2 ${
+                  activeTab === 'company'
+                    ? 'bg-brand-50 text-brand-700'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Building2 className="w-4 h-4 text-indigo-600" />
+                <span>Company Workspace</span>
+                {activeTab === 'company' && (
+                  <motion.span
+                    layoutId="admin-active-tab-pill"
+                    className="absolute inset-0 rounded-xl border-2 border-brand-500/20 pointer-events-none"
+                    transition={SPRING_GENTLE}
+                  />
+                )}
+              </button>
 
-          <button
-            onClick={() => setActiveTab('notifications')}
-            className={`relative px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-colors flex items-center gap-2 ${
-              activeTab === 'notifications'
-                ? 'bg-brand-50 text-brand-700'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <Mail className="w-4 h-4 text-amber-600" />
-            <span>Notification Telemetry</span>
-            {activeTab === 'notifications' && (
-              <motion.span
-                layoutId="admin-active-tab-pill"
-                className="absolute inset-0 rounded-xl border-2 border-brand-500/20 pointer-events-none"
-                transition={SPRING_GENTLE}
-              />
-            )}
-          </button>
+              <button
+                onClick={() => setActiveTab('notifications')}
+                className={`relative px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-colors flex items-center gap-2 ${
+                  activeTab === 'notifications'
+                    ? 'bg-brand-50 text-brand-700'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Mail className="w-4 h-4 text-amber-600" />
+                <span>Notification Telemetry</span>
+                {activeTab === 'notifications' && (
+                  <motion.span
+                    layoutId="admin-active-tab-pill"
+                    className="absolute inset-0 rounded-xl border-2 border-brand-500/20 pointer-events-none"
+                    transition={SPRING_GENTLE}
+                  />
+                )}
+              </button>
 
-          <button
-            onClick={() => setActiveTab('all')}
-            className={`relative px-3.5 py-2.5 rounded-xl font-semibold text-xs whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-              activeTab === 'all'
-                ? 'bg-slate-100 text-slate-900 font-bold'
-                : 'text-slate-400 hover:text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5 text-slate-500" />
-            <span>All Sections</span>
-          </button>
+              <button
+                onClick={() => setActiveTab('all')}
+                className={`relative px-3.5 py-2.5 rounded-xl font-semibold text-xs whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                  activeTab === 'all'
+                    ? 'bg-slate-100 text-slate-900 font-bold'
+                    : 'text-slate-400 hover:text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5 text-slate-500" />
+                <span>All Sections</span>
+              </button>
+            </>
+          )}
         </nav>
       </div>
 

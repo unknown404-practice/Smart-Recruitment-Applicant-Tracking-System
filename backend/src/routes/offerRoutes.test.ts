@@ -86,14 +86,6 @@ describe('Offer Letter Generator and Issue API (/api/offers)', () => {
     isActive: true,
   };
 
-  const adminToken = {
-    uid: 'admin-uid-001',
-    email: 'admin@companya.com',
-    role: 'ADMIN',
-    companyId: companyAId,
-    isActive: true,
-  };
-
   const mockHrDbUserA = {
     id: 'aaaa0001-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
     firebase_uid: 'hr-uid-comp-a',

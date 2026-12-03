@@ -91,7 +91,7 @@ export async function checkDatabaseConnection(): Promise<{ connected: boolean; l
   try {
     await pool.query('SELECT 1 AS healthcheck');
     return { connected: true, latencyMs: Date.now() - start };
-  } catch (error: any) {
+  } catch {
     return { connected: false, latencyMs: Date.now() - start };
   }
 }

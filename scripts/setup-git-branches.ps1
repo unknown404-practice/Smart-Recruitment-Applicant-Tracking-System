@@ -22,7 +22,11 @@ if (-not (Test-Path ".git")) {
     git init -b main
 } else {
     Write-Host "[1/5] Git repository already initialized." -ForegroundColor Green
-    git checkout -B main
+    if ($Force) {
+        git checkout -B main
+    } else {
+        git checkout main
+    }
 }
 
 # 2. Stage and commit baseline files

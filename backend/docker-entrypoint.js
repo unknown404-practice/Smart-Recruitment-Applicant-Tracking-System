@@ -4,11 +4,18 @@ const { spawn } = require('child_process');
 const { Pool } = require('pg');
 const { hashPassword } = require('./dist/services/passwordService');
 
+function resolveSslConfig() {
+  if (process.env.DB_SSL !== 'true') return undefined;
+  const ca = process.env.DB_SSL_CA ? process.env.DB_SSL_CA.replace(/\\n/g, '\n') : undefined;
+  const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false';
+  return ca ? { rejectUnauthorized, ca } : { rejectUnauthorized };
+}
+
 function createPool() {
   if (process.env.DATABASE_URL) {
     return new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      ssl: resolveSslConfig(),
     });
   }
   return new Pool({

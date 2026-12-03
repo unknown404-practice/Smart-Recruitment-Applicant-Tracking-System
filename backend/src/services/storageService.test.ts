@@ -3,7 +3,6 @@ import path from 'path';
 import crypto from 'crypto';
 import {
   storageService,
-  StorageService,
   saveResumeFile,
   computeSha256,
   calculateSha256,

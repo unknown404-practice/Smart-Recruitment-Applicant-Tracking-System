@@ -54,15 +54,7 @@ describe('Adversarial Security, Edge Cases & Robustness Test Suite', () => {
     isActive: true,
   };
 
-  const candidateToken = {
-    uid: 'cand-fb-uid',
-    email: 'applicant@external.local',
-    role: 'CANDIDATE',
-    companyId: null,
-    isActive: true,
-  };
-
-  const draftJobId = '11111111-1111-4111-8111-111111111111';
+    const draftJobId = '11111111-1111-4111-8111-111111111111';
   const closedJobId = '22222222-2222-4222-8222-222222222222';
 
   describe('1. Optional Auth on Job Board & Visibility Scoping', () => {
@@ -257,7 +249,7 @@ describe('Adversarial Security, Edge Cases & Robustness Test Suite', () => {
       mockVerifyFirebaseIdToken.mockResolvedValueOnce(adminToken);
       // fetch user
       mockQuery.mockResolvedValueOnce({
-        rows: [{ id: targetUserId, firebase_uid: 'target-fb-uid', is_active: true }],
+        rows: [{ id: targetUserId, firebase_uid: 'target-fb-uid', is_active: true, company_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' }],
       });
       // update user
       mockQuery.mockResolvedValueOnce({
@@ -279,7 +271,7 @@ describe('Adversarial Security, Edge Cases & Robustness Test Suite', () => {
     it('should accept camelCase { isActive: false } on PATCH /api/admin/users/:id/status', async () => {
       mockVerifyFirebaseIdToken.mockResolvedValueOnce(adminToken);
       mockQuery.mockResolvedValueOnce({
-        rows: [{ id: targetUserId, firebase_uid: 'target-fb-uid', is_active: true }],
+        rows: [{ id: targetUserId, firebase_uid: 'target-fb-uid', is_active: true, company_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' }],
       });
       mockQuery.mockResolvedValueOnce({
         rows: [{ id: targetUserId, is_active: false }],

@@ -39,7 +39,6 @@ describe('Interview Rescheduling & Scorecard Feedback APIs (/api/interviews)', (
   });
 
   const companyAId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-  const companyBId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const interviewId = '11111111-1111-4111-8111-111111111111';
   const applicationId = '22222222-2222-4222-8222-222222222222';
   const interviewerId = '33333333-3333-4333-8333-333333333333';

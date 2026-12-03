@@ -294,11 +294,19 @@ export async function getOnboardingTasks(req: Request, res: Response): Promise<v
     });
   } catch (error: any) {
     console.error('[OnboardingController] Error fetching onboarding tasks:', error);
-    res.status(error.statusCode || 500).json({
+    const status =
+      Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode < 500
+        ? error.statusCode
+        : 500;
+    const isProd = process.env.NODE_ENV === 'production';
+    res.status(status).json({
       success: false,
       error: {
-        message: error.message || 'Internal server error while fetching onboarding tasks',
-        statusCode: error.statusCode || 500,
+        message:
+          status < 500 || !isProd
+            ? error?.message || 'Internal server error while fetching onboarding tasks'
+            : 'Internal server error while fetching onboarding tasks',
+        statusCode: status,
       },
     });
   }
@@ -498,11 +506,19 @@ export async function toggleOnboardingTask(req: Request, res: Response): Promise
     });
   } catch (error: any) {
     console.error('[OnboardingController] Error updating task:', error);
-    res.status(error.statusCode || 500).json({
+    const status =
+      Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode < 500
+        ? error.statusCode
+        : 500;
+    const isProd = process.env.NODE_ENV === 'production';
+    res.status(status).json({
       success: false,
       error: {
-        message: error.message || 'Internal server error while updating onboarding task',
-        statusCode: error.statusCode || 500,
+        message:
+          status < 500 || !isProd
+            ? error?.message || 'Internal server error while updating onboarding task'
+            : 'Internal server error while updating onboarding task',
+        statusCode: status,
       },
     });
   }

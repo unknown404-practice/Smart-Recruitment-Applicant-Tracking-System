@@ -153,7 +153,7 @@ export const useCandidateWorkflow = (enabled = true) => {
         setRespondingOfferIds(new Set(respondingOfferIdsRef.current));
       }
     },
-    [toast]
+    [toast, fetchWorkflow]
   );
 
   const updateTask = useCallback(

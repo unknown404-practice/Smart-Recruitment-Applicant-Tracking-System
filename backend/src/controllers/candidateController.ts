@@ -3,9 +3,8 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
-import crypto from 'crypto';
 import { query } from '../config/database';
-import { storageConfig, ensureStorageDirectory, getSafeStoragePath } from '../config/storage';
+import { storageConfig, getSafeStoragePath } from '../config/storage';
 import { storeResume } from '../services/resumeStorageService';
 
 /**
@@ -78,6 +77,8 @@ const updateProfileSchema = z.object({
   github_url: z.string().trim().max(2048).optional().nullable(),
   portfolioUrl: z.string().trim().max(2048).optional().nullable(),
   portfolio_url: z.string().trim().max(2048).optional().nullable(),
+  seekingStatus: z.enum(['ACTIVELY_LOOKING', 'OPEN_TO_OFFERS', 'NOT_LOOKING']).optional(),
+  seeking_status: z.enum(['ACTIVELY_LOOKING', 'OPEN_TO_OFFERS', 'NOT_LOOKING']).optional(),
   portfolioLinks: z
     .object({
       linkedin: z.string().trim().max(2048).optional().nullable(),
@@ -108,7 +109,7 @@ export async function getOrCreateCandidateProfile(firebaseUid: string) {
 
   // 2. Fetch or create candidate_profiles record
   const profileSql = `
-    SELECT id, user_id, headline, summary, skills, experience_years, current_company, linkedin_url, github_url, portfolio_url, created_at, updated_at
+    SELECT id, user_id, headline, summary, skills, experience_years, current_company, linkedin_url, github_url, portfolio_url, seeking_status, created_at, updated_at
     FROM candidate_profiles
     WHERE user_id = $1
     LIMIT 1;
@@ -121,7 +122,7 @@ export async function getOrCreateCandidateProfile(firebaseUid: string) {
       INSERT INTO candidate_profiles (user_id)
       VALUES ($1)
       ON CONFLICT (user_id) DO UPDATE SET updated_at = NOW()
-      RETURNING id, user_id, headline, summary, skills, experience_years, current_company, linkedin_url, github_url, portfolio_url, created_at, updated_at;
+      RETURNING id, user_id, headline, summary, skills, experience_years, current_company, linkedin_url, github_url, portfolio_url, seeking_status, created_at, updated_at;
     `;
     profileRes = await query(insertProfileSql, [user.id]);
   }
@@ -154,6 +155,7 @@ export interface CandidateProfileRecord {
   linkedin_url?: string | null;
   github_url?: string | null;
   portfolio_url?: string | null;
+  seeking_status?: string | null;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -188,6 +190,7 @@ function formatProfileResponse(
     skills: profile.skills || [],
     experienceYears: profile.experience_years !== null ? Number(profile.experience_years) : 0,
     currentCompany: profile.current_company || null,
+    seekingStatus: profile.seeking_status || 'ACTIVELY_LOOKING',
     portfolioLinks: {
       linkedin: profile.linkedin_url || null,
       github: profile.github_url || null,
@@ -339,6 +342,9 @@ export async function updateMyProfile(req: Request, res: Response): Promise<void
         ? incoming.portfolioLinks.portfolio
         : profile.portfolio_url;
 
+    const resolvedSeekingStatus =
+      incoming.seekingStatus ?? incoming.seeking_status ?? profile.seeking_status ?? 'ACTIVELY_LOOKING';
+
     // Update candidate_profiles table
     const updateProfileSql = `
       UPDATE candidate_profiles
@@ -351,9 +357,10 @@ export async function updateMyProfile(req: Request, res: Response): Promise<void
         linkedin_url = $6,
         github_url = $7,
         portfolio_url = $8,
+        seeking_status = $9,
         updated_at = NOW()
-      WHERE id = $9
-      RETURNING id, user_id, headline, summary, skills, experience_years, current_company, linkedin_url, github_url, portfolio_url, created_at, updated_at;
+      WHERE id = $10
+      RETURNING id, user_id, headline, summary, skills, experience_years, current_company, linkedin_url, github_url, portfolio_url, seeking_status, created_at, updated_at;
     `;
     const updatedProfileRes = await query(updateProfileSql, [
       resolvedHeadline,
@@ -364,6 +371,7 @@ export async function updateMyProfile(req: Request, res: Response): Promise<void
       resolvedLinkedin,
       resolvedGithub,
       resolvedPortfolio,
+      resolvedSeekingStatus,
       profile.id,
     ]);
     const updatedProfile = updatedProfileRes.rows[0];

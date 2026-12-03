@@ -17,9 +17,8 @@ jest.mock('../config/database', () => ({
 
 import request from 'supertest';
 import fs from 'fs';
-import path from 'path';
 import app from '../app';
-import { storageConfig, ensureStorageDirectory, getSafeStoragePath } from '../config/storage';
+import { ensureStorageDirectory, getSafeStoragePath } from '../config/storage';
 
 describe('Private Resume Streaming & Ownership Verification (/api/resumes)', () => {
   const resumeId = '11111111-2222-4333-8444-555555555555';

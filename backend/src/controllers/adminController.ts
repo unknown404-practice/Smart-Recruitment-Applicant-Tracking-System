@@ -289,10 +289,14 @@ export async function updateUserRole(req: Request, res: Response): Promise<void>
         });
         return;
       }
-      if (targetUser.company_id && targetUser.company_id !== callerCompanyId) {
+      if (
+        (targetUser.role || '').toUpperCase() === 'SUPER_ADMIN' ||
+        !targetUser.company_id ||
+        targetUser.company_id !== callerCompanyId
+      ) {
         res.status(403).json({
           success: false,
-          error: { message: 'Forbidden: Target user belongs to another organization', statusCode: 403 },
+          error: { message: 'Forbidden: Target user does not belong to your organization', statusCode: 403 },
         });
         return;
       }
@@ -426,10 +430,14 @@ export async function updateUserStatus(req: Request, res: Response): Promise<voi
         });
         return;
       }
-      if (targetUser.company_id && targetUser.company_id !== callerCompanyId) {
+      if (
+        (targetUser.role || '').toUpperCase() === 'SUPER_ADMIN' ||
+        !targetUser.company_id ||
+        targetUser.company_id !== callerCompanyId
+      ) {
         res.status(403).json({
           success: false,
-          error: { message: 'Forbidden: Target user belongs to another organization', statusCode: 403 },
+          error: { message: 'Forbidden: Target user does not belong to your organization', statusCode: 403 },
         });
         return;
       }
@@ -689,11 +697,34 @@ export async function inviteUser(req: Request, res: Response): Promise<void> {
     const { email, role } = parseResult.data;
     const resolvedFullName = parseResult.data.fullName || parseResult.data.full_name || email.split('@')[0];
     const incomingCompanyId = parseResult.data.companyId || parseResult.data.company_id;
+    const callerRole = (req.user?.role || '').toUpperCase();
+    const callerCompanyId = req.user?.companyId || null;
+
+    if (callerRole === 'ADMIN' && !callerCompanyId) {
+      res.status(403).json({
+        success: false,
+        error: { message: 'Forbidden: ADMIN user has no assigned company', statusCode: 403 },
+      });
+      return;
+    }
 
     // Check if user already exists
     const existing = await query('SELECT id, firebase_uid, email, role, company_id, is_active FROM users WHERE LOWER(email) = LOWER($1);', [email]);
     if (existing.rows.length > 0) {
       const existingUser = existing.rows[0];
+
+      if (callerRole !== 'SUPER_ADMIN') {
+        if (
+          (existingUser.role || '').toUpperCase() === 'SUPER_ADMIN' ||
+          (existingUser.company_id && existingUser.company_id !== callerCompanyId)
+        ) {
+          res.status(403).json({
+            success: false,
+            error: { message: 'Forbidden: Cannot modify a user outside your organization', statusCode: 403 },
+          });
+          return;
+        }
+      }
 
       // Prevent Admin from removing their own admin privilege via invite
       if (req.user?.uid === existingUser.firebase_uid && role !== 'ADMIN') {
@@ -707,7 +738,10 @@ export async function inviteUser(req: Request, res: Response): Promise<void> {
         return;
       }
 
-      let targetCompanyId = (isValidUuid(incomingCompanyId) ? incomingCompanyId : null) || existingUser.company_id || req.user?.companyId || null;
+      let targetCompanyId =
+        callerRole === 'ADMIN'
+          ? callerCompanyId
+          : (isValidUuid(incomingCompanyId) ? incomingCompanyId : null) || existingUser.company_id || callerCompanyId || null;
       if (!targetCompanyId && process.env.NODE_ENV !== 'test' && role !== 'CANDIDATE') {
         const companyFallback = await query('SELECT id FROM companies ORDER BY created_at ASC LIMIT 1;');
         targetCompanyId = companyFallback.rows[0]?.id || null;
@@ -729,16 +763,6 @@ export async function inviteUser(req: Request, res: Response): Promise<void> {
         success: true,
         message: `Existing user updated to role ${role}`,
         user: updated.rows[0],
-      });
-      return;
-    }
-
-    const callerRole = (req.user?.role || '').toUpperCase();
-    const callerCompanyId = req.user?.companyId || null;
-    if (callerRole === 'ADMIN' && !callerCompanyId) {
-      res.status(403).json({
-        success: false,
-        error: { message: 'Forbidden: ADMIN user has no assigned company', statusCode: 403 },
       });
       return;
     }
@@ -811,11 +835,18 @@ export async function inviteUser(req: Request, res: Response): Promise<void> {
 export async function syncAllClaims(req: Request, res: Response): Promise<void> {
   try {
     const userRole = (req.user?.role || '').toUpperCase();
-    const isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
 
     let usersToSync;
-    if (isAdmin) {
+    if (userRole === 'SUPER_ADMIN') {
       usersToSync = await query('SELECT firebase_uid, role, company_id FROM users WHERE is_active = true;');
+    } else if (userRole === 'ADMIN') {
+      if (!req.user?.companyId) {
+        res.status(403).json({ success: false, error: { message: 'Forbidden: ADMIN user has no assigned company', statusCode: 403 } });
+        return;
+      }
+      usersToSync = await query('SELECT firebase_uid, role, company_id FROM users WHERE is_active = true AND company_id = $1;', [
+        req.user.companyId,
+      ]);
     } else if (req.user?.uid) {
       usersToSync = await query('SELECT firebase_uid, role, company_id FROM users WHERE firebase_uid = $1;', [req.user.uid]);
     } else {

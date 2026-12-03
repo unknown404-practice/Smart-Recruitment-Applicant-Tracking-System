@@ -167,6 +167,7 @@ describe('Candidate Profile & Secure Resume Upload APIs (/api/candidates)', () =
         skills: ['TypeScript', 'Node.js', 'React', 'PostgreSQL'],
         experienceYears: 5.5,
         currentCompany: 'Tech Solutions Inc',
+        seekingStatus: 'ACTIVELY_LOOKING',
         portfolioLinks: {
           linkedin: 'https://linkedin.com/in/johncandidate',
           github: 'https://github.com/johncandidate',

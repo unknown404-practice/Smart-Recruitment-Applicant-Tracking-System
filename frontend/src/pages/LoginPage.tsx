@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ROUTES } from '../constants/routes';
 import { Mail, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Button, Input, Modal, Logo } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { completePasswordReset } from '../services/authService';
 import { SPRING_GENTLE } from '../components/animations';
 
 export const LoginPage: React.FC = () => {
@@ -20,6 +21,21 @@ export const LoginPage: React.FC = () => {
   const [resetEmail, setResetEmail] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
   const [resetStatus, setResetStatus] = useState<string | null>(null);
+
+  // ?resetToken= completion modal state (FINAL-FE-01)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const resetToken = searchParams.get('resetToken') || '';
+  const [tokenResetOpen, setTokenResetOpen] = useState(false);
+  const [newResetPassword, setNewResetPassword] = useState('');
+  const [confirmResetPassword, setConfirmResetPassword] = useState('');
+  const [tokenResetLoading, setTokenResetLoading] = useState(false);
+  const [tokenResetError, setTokenResetError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resetToken) {
+      setTokenResetOpen(true);
+    }
+  }, [resetToken]);
 
   const { signIn, resetPassword } = useAuth();
   const navigate = useNavigate();
@@ -74,6 +90,33 @@ export const LoginPage: React.FC = () => {
       setResetStatus(`Reset failed: ${err.message}`);
     } finally {
       setResetLoading(false);
+    }
+  };
+
+  const handleCompleteTokenReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTokenResetError(null);
+    if (newResetPassword.length < 8) {
+      setTokenResetError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (newResetPassword !== confirmResetPassword) {
+      setTokenResetError('Passwords do not match.');
+      return;
+    }
+    setTokenResetLoading(true);
+    try {
+      await completePasswordReset(resetToken, newResetPassword);
+      setTokenResetOpen(false);
+      setNewResetPassword('');
+      setConfirmResetPassword('');
+      searchParams.delete('resetToken');
+      setSearchParams(searchParams, { replace: true });
+      setSuccessMessage('Password reset successfully. Please sign in with your new password.');
+    } catch (err: any) {
+      setTokenResetError(err.message || 'Failed to reset password. The token may have expired.');
+    } finally {
+      setTokenResetLoading(false);
     }
   };
 
@@ -227,6 +270,69 @@ export const LoginPage: React.FC = () => {
               <span>{resetStatus}</span>
             </div>
           )}
+        </div>
+      </Modal>
+
+      {/* Complete Password Reset Modal (?resetToken=...) */}
+      <Modal
+        isOpen={tokenResetOpen}
+        onClose={() => {
+          setTokenResetOpen(false);
+          setTokenResetError(null);
+          searchParams.delete('resetToken');
+          setSearchParams(searchParams, { replace: true });
+        }}
+        title="Set New Password"
+        subtitle="Enter a strong new password to complete your password reset"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setTokenResetOpen(false);
+                searchParams.delete('resetToken');
+                setSearchParams(searchParams, { replace: true });
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={tokenResetLoading}
+              onClick={handleCompleteTokenReset}
+            >
+              Update Password
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {tokenResetError && (
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{tokenResetError}</span>
+            </div>
+          )}
+          <Input
+            label="New Password"
+            type="password"
+            required
+            value={newResetPassword}
+            onChange={(e) => setNewResetPassword(e.target.value)}
+            placeholder="At least 8 characters"
+            leftIcon={<Lock className="w-4 h-4" />}
+          />
+          <Input
+            label="Confirm New Password"
+            type="password"
+            required
+            value={confirmResetPassword}
+            onChange={(e) => setConfirmResetPassword(e.target.value)}
+            placeholder="Re-enter your new password"
+            leftIcon={<Lock className="w-4 h-4" />}
+          />
         </div>
       </Modal>
     </div>

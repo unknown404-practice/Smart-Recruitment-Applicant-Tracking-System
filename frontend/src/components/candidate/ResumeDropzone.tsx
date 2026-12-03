@@ -2,6 +2,13 @@ import React, { useState, useRef, useCallback } from 'react';
 import { UploadCloud, FileText, AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '../ui/Button';
 
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = ['.pdf', '.docx'];
+const ALLOWED_MIME_TYPES = [
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
+
 export interface ResumeDropzoneProps {
   onFileSelect: (file: File) => void;
   isUploading?: boolean;
@@ -25,14 +32,6 @@ export const ResumeDropzone: React.FC<ResumeDropzoneProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
   const dragCounterRef = useRef<number>(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Maximum allowed file size: 5 MB in bytes (5 * 1024 * 1024 = 5,242,880 bytes)
-  const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
-  const ALLOWED_EXTENSIONS = ['.pdf', '.docx'];
-  const ALLOWED_MIME_TYPES = [
-    'application/pdf',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ];
 
   // Validate file against size (< 5 MB) and format (PDF / DOCX only)
   const validateAndProcessFile = useCallback(

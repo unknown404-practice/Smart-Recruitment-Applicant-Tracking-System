@@ -60,7 +60,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navLinks = [
     { name: 'Home', path: ROUTES.HOME },
     { name: 'Browse Jobs', path: ROUTES.JOBS, icon: Briefcase },
-    ...(currentUser ? [{ name: 'Candidate Portal', path: ROUTES.CANDIDATE, icon: UserCheck }] : []),
+    ...(currentUser && role === 'CANDIDATE' ? [{ name: 'Candidate Portal', path: ROUTES.CANDIDATE, icon: UserCheck }] : []),
     ...(isHR ? [{ name: 'HR Workspace', path: ROUTES.HR_PIPELINE, icon: Building2 }] : []),
     ...(isAdmin ? [{ name: 'Admin', path: ROUTES.ADMIN, icon: ShieldCheck }] : []),
   ];

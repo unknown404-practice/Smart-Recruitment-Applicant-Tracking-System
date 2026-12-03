@@ -49,22 +49,6 @@ describe('Interview Scheduling & Conflict Check APIs (/api/interviews)', () => {
     isActive: true,
   };
 
-  const recruiterToken = {
-    uid: 'recruiter-uid-001',
-    email: 'recruiter@companya.com',
-    role: 'RECRUITER',
-    companyId: companyAId,
-    isActive: true,
-  };
-
-  const adminToken = {
-    uid: 'admin-uid-001',
-    email: 'admin@companya.com',
-    role: 'ADMIN',
-    companyId: companyAId,
-    isActive: true,
-  };
-
   const superAdminToken = {
     uid: 'superadmin-uid-001',
     email: 'superadmin@ats.local',

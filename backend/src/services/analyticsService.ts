@@ -61,7 +61,7 @@ export class AnalyticsService {
         const rawSummary = res.rows[0].summary;
         return this.normalizeAnalyticsSummary(rawSummary);
       }
-    } catch (spErr: any) {
+    } catch {
       // Fallback to inline parameterized SQL query (essential for mock test suites and fresh pools)
       return this.computeInlineAnalytics(filters);
     }

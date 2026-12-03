@@ -2,6 +2,7 @@ export const ROUTES = {
   HOME: '/',
   LOGIN: '/login',
   REGISTER: '/register',
+  ACCEPT_INVITE: '/accept-invite',
   JOBS: '/jobs',
   JOB_DETAIL: '/jobs/:id',
   CANDIDATE: '/candidate',

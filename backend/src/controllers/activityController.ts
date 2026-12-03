@@ -271,11 +271,19 @@ export async function getActivityFeed(req: Request, res: Response): Promise<void
       },
     });
   } catch (error: any) {
-    res.status(500).json({
+    const status =
+      Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode < 500
+        ? error.statusCode
+        : 500;
+    const isProd = process.env.NODE_ENV === 'production';
+    res.status(status).json({
       success: false,
       error: {
-        message: error.message || 'Failed to retrieve unified system activity feed',
-        statusCode: 500,
+        message:
+          status < 500 || !isProd
+            ? error?.message || 'Failed to retrieve unified system activity feed'
+            : 'Failed to retrieve unified system activity feed',
+        statusCode: status,
       },
     });
   }

@@ -43,8 +43,8 @@ This guide covers deploying the **Smart Recruitment & Applicant Tracking System 
    - `FRONTEND_URL=https://your-app.vercel.app` (comma-separated for multiple origins; supports wildcard patterns like `https://your-app-*.vercel.app` for Vercel preview deployments)
    - `UPLOAD_DIR=/var/data/uploads` (attach a Render Persistent Disk at `/var/data/uploads`, or use `/tmp/uploads` on Free plan)
    - `MAX_UPLOAD_BYTES=5242880`
-   - `ALLOW_PUBLIC_ADMIN_REGISTRATION=true` (set to `false` to restrict admin self-registration)
-   - `SEED_DEMO_USERS=true` (set to `false` after initial setup if you do not want demo accounts)
+   - `ALLOW_PUBLIC_ADMIN_REGISTRATION=false` (recommended default; set to `true` only for isolated local demos)
+   - `SEED_DEMO_USERS=false` (set to `true` only for initial demo provisioning)
    - `EMAIL_MODE=SIMULATED` (or `LIVE_SMTP` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`)
 
 ---

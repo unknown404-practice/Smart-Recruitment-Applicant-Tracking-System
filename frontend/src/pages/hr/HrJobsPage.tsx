@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Plus,
   Briefcase,
@@ -75,7 +75,7 @@ export const HrJobsPage: React.FC = () => {
   // Banner notification
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const fetchJobs = async () => {
+  const fetchJobs = useCallback(async () => {
     if (authLoading || !user) return;
     setLoading(true);
     try {
@@ -95,7 +95,7 @@ export const HrJobsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [authLoading, user, searchQuery, statusFilter, departmentFilter]);
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -104,7 +104,7 @@ export const HrJobsPage: React.FC = () => {
       setJobs([]);
       setLoading(false);
     }
-  }, [authLoading, user, dbUser?.role, dbUser?.company_id, statusFilter, departmentFilter]);
+  }, [authLoading, user, dbUser?.role, dbUser?.company_id, fetchJobs]);
 
   const handleOpenCreateModal = () => {
     setEditingJob(null);

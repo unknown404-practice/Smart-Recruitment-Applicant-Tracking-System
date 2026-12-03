@@ -413,7 +413,7 @@ const handleResumeDownload = async () => {
     return () => {
       cancelled = true;
     };
-  }, [dbUser?.id, isCandidateRole, storageApplicationsKey]);
+  }, [dbUser?.id, isCandidateRole, storageApplicationsKey, profileData.skills]);
 
   // Load the authenticated candidate's saved profile and latest resume.
   useEffect(() => {
@@ -460,6 +460,14 @@ const handleResumeDownload = async () => {
           githubUrl: profile.githubUrl ?? '',
           portfolioUrl: profile.portfolioUrl ?? '',
         }));
+
+        if (
+          profile.seekingStatus === 'ACTIVELY_LOOKING' ||
+          profile.seekingStatus === 'OPEN_TO_OFFERS' ||
+          profile.seekingStatus === 'NOT_LOOKING'
+        ) {
+          setSeekingStatus(profile.seekingStatus);
+        }
 
         if (profile.resume?.id) {
           setActiveResume({
@@ -704,9 +712,18 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
             <span className="text-xs font-semibold text-slate-500">Status:</span>
             <select
               value={seekingStatus}
-              onChange={(e) => {
-                setSeekingStatus(e.target.value as any);
-                addToast(`Job search status changed to ${e.target.options[e.target.selectedIndex].text}`, 'info');
+              onChange={async (e) => {
+                const nextStatus = e.target.value as 'ACTIVELY_LOOKING' | 'OPEN_TO_OFFERS' | 'NOT_LOOKING';
+                const label = e.target.options[e.target.selectedIndex].text;
+                const prevStatus = seekingStatus;
+                setSeekingStatus(nextStatus);
+                try {
+                  await apiClient.put('/candidates/me', { seekingStatus: nextStatus });
+                  addToast(`Job search status saved: ${label}`, 'info');
+                } catch {
+                  setSeekingStatus(prevStatus);
+                  addToast('Failed to save job search status.', 'error');
+                }
               }}
               className="text-xs font-bold rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
             >

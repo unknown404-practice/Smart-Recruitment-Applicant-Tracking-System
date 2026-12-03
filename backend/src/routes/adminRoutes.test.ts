@@ -270,7 +270,7 @@ describe('Admin APIs & RBAC Directory (/api/admin)', () => {
             id: validUserId,
             firebase_uid: 'fb-user-broken',
             role: 'CANDIDATE',
-            company_id: null,
+            company_id: '99846312-3e28-4835-be02-2374bb4d0234',
           },
         ],
       });
@@ -294,7 +294,7 @@ describe('Admin APIs & RBAC Directory (/api/admin)', () => {
       mockVerifyFirebaseIdToken.mockResolvedValueOnce(adminTokenPayload);
 
       mockQuery.mockResolvedValueOnce({
-        rows: [{ id: validUserId, firebase_uid: 'fb-cand-123', is_active: true, full_name: 'Bob' }],
+        rows: [{ id: validUserId, firebase_uid: 'fb-cand-123', is_active: true, full_name: 'Bob', company_id: '99846312-3e28-4835-be02-2374bb4d0234' }],
       });
 
       mockQuery.mockResolvedValueOnce({
@@ -317,7 +317,7 @@ describe('Admin APIs & RBAC Directory (/api/admin)', () => {
       mockVerifyFirebaseIdToken.mockResolvedValueOnce(adminTokenPayload);
 
       mockQuery.mockResolvedValueOnce({
-        rows: [{ id: validUserId, firebase_uid: 'admin-firebase-uid', is_active: true, full_name: 'Admin' }],
+        rows: [{ id: validUserId, firebase_uid: 'admin-firebase-uid', is_active: true, full_name: 'Admin', company_id: '99846312-3e28-4835-be02-2374bb4d0234' }],
       });
 
       const res = await request(app)

@@ -1,5 +1,4 @@
 import {
-  APPROVED_OFFER_TEMPLATES,
   getApprovedOfferTemplates,
   getApprovedOfferTemplate,
   extractTemplatePlaceholders,

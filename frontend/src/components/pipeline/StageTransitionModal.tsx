@@ -77,10 +77,11 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initialTargetStage && allowedNext.includes(initialTargetStage)) {
+    const nextAllowed = ALLOWED_NEXT_STAGES[currentStage] || [];
+    if (initialTargetStage && nextAllowed.includes(initialTargetStage)) {
       setSelectedTargetStage(initialTargetStage);
-    } else if (allowedNext.length > 0) {
-      setSelectedTargetStage(allowedNext[0]);
+    } else if (nextAllowed.length > 0) {
+      setSelectedTargetStage(nextAllowed[0]);
     }
     setReason('');
     setValidationError(null);

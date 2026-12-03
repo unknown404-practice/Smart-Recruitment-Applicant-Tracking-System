@@ -108,7 +108,7 @@ export function useAnalytics() {
       }
     }
     loadFilterOptions();
-  }, [authLoading, user?.uid, dbUser?.role, dbUser?.company_id]);
+  }, [authLoading, user, dbUser?.role, dbUser?.company_id]);
 
   // Calculate dates based on preset
   const applyDatePreset = useCallback((preset: DatePreset) => {
@@ -198,7 +198,7 @@ export function useAnalytics() {
       setData(null);
       setLoading(false);
     }
-  }, [authLoading, user?.uid, dbUser?.role, dbUser?.company_id, fetchAnalytics]);
+  }, [authLoading, user, dbUser?.role, dbUser?.company_id, fetchAnalytics]);
 
   return {
     data,

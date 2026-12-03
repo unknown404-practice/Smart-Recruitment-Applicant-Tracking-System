@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { z } from 'zod';
-import { query } from '../config/database';
+import { getClient, query } from '../config/database';
 import { hashPassword, verifyPassword } from '../services/passwordService';
 import { signAuthTokens, verifyRefreshToken } from '../services/jwtService';
 import { sendNotification } from '../services/notificationService';
@@ -22,12 +22,6 @@ function normalizeDbRole(role?: string): DbRole {
     return upper as DbRole;
   }
   return 'CANDIDATE';
-}
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function isValidUuid(id: unknown): id is string {
-  return typeof id === 'string' && UUID_REGEX.test(id.trim());
 }
 
 const registerSchema = z.object({
@@ -625,36 +619,49 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
     }
 
     const tokenHash = crypto.createHash('sha256').update(parsed.data.token).digest('hex');
-    const tokenRes = await query(
-      `SELECT id, user_id
-       FROM password_reset_tokens
-       WHERE token_hash = $1
-         AND used_at IS NULL
-         AND expires_at > NOW()
-       LIMIT 1;`,
-      [tokenHash]
-    );
+    const newHash = await hashPassword(parsed.data.newPassword);
+    const client = await getClient();
+    let consumed = false;
+    try {
+      await client.query('BEGIN');
+      const tokenRes = await client.query(
+        `UPDATE password_reset_tokens
+         SET used_at = NOW()
+         WHERE token_hash = $1
+           AND used_at IS NULL
+           AND expires_at > NOW()
+         RETURNING id, user_id;`,
+        [tokenHash]
+      );
 
-    const tokenRow = tokenRes.rows[0];
-    if (!tokenRow) {
+      if (tokenRes.rows.length > 0) {
+        await client.query(
+          `UPDATE users
+           SET password_hash = $1,
+               token_version = COALESCE(token_version, 0) + 1,
+               updated_at = NOW()
+           WHERE id = $2;`,
+          [newHash, tokenRes.rows[0].user_id]
+        );
+        await client.query('COMMIT');
+        consumed = true;
+      } else {
+        await client.query('ROLLBACK');
+      }
+    } catch (txErr) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw txErr;
+    } finally {
+      client.release();
+    }
+
+    if (!consumed) {
       res.status(400).json({
         success: false,
         error: { message: 'Password reset token is invalid or has expired', statusCode: 400 },
       });
       return;
     }
-
-    const newHash = await hashPassword(parsed.data.newPassword);
-    await query(
-      `UPDATE users
-       SET password_hash = $1,
-           token_version = COALESCE(token_version, 0) + 1,
-           updated_at = NOW()
-       WHERE id = $2;`,
-      [newHash, tokenRow.user_id]
-    );
-
-    await query(`UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1;`, [tokenRow.id]);
 
     res.status(200).json({
       success: true,

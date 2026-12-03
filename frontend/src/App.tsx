@@ -12,6 +12,7 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { AcceptInvitePage } from './pages/AcceptInvitePage';
 import { JobsPage } from './pages/JobsPage';
 import { JobDetailPage } from './pages/JobDetailPage';
 import { CandidateDashboardPage } from './pages/CandidateDashboardPage';
@@ -39,12 +40,13 @@ export const App: React.FC = () => {
                 <Route path={ROUTES.HOME} element={<HomePage />} />
                 <Route path={ROUTES.LOGIN} element={<LoginPage />} />
                 <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+                <Route path={ROUTES.ACCEPT_INVITE} element={<AcceptInvitePage />} />
                 <Route path={ROUTES.JOBS} element={<JobsPage />} />
                 <Route path={ROUTES.JOB_DETAIL} element={<JobDetailPage />} />
                 <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
 
-                {/* Candidate Portal (Authenticated) */}
-                <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'HR', 'RECRUITER', 'CANDIDATE']} />}>
+                {/* Candidate Portal (Candidate-only) */}
+                <Route element={<ProtectedRoute allowedRoles={['CANDIDATE']} />}>
                   <Route path={ROUTES.CANDIDATE} element={<CandidateDashboardPage />} />
                   <Route path={ROUTES.CANDIDATE_INTERVIEWS} element={<CandidateInterviewsPage />} />
                   <Route path={ROUTES.CANDIDATE_OFFERS} element={<CandidateOffersPage />} />

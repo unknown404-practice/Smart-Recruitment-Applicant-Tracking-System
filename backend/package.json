@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node ./node_modules/ts-node-dev/lib/bin.js --respawn --exit-child --transpile-only src/server.ts",
     "build": "node ./node_modules/typescript/bin/tsc",
-    "lint": "node ./node_modules/eslint/bin/eslint.js src",
+    "lint": "node ./node_modules/eslint/bin/eslint.js src --max-warnings=0",
     "start": "node dist/server.js",
     "start:prod": "node scripts/render-entrypoint.js",
     "migrate:prod": "node scripts/render-entrypoint.js --migrate-only",

@@ -39,8 +39,6 @@ import request from 'supertest';
 import app from '../app';
 import {
   resolveCandidateByFirebaseUid,
-  verifyOfferOwnershipAndAccess,
-  respondToOfferWithOwnershipGuard,
 } from '../services/offerOwnershipService';
 
 describe('Candidate Offer Ownership & Multi-Tenant Security Auditing (Floor 19)', () => {
@@ -73,14 +71,6 @@ describe('Candidate Offer Ownership & Multi-Tenant Security Auditing (Floor 19)'
     email: 'hr@company2.com',
     role: 'HR',
     companyId: '22222222-2222-4222-8222-222222222222',
-    isActive: true,
-  };
-
-  const adminCompany1 = {
-    uid: 'admin-comp1-uid-301',
-    email: 'admin@company1.com',
-    role: 'ADMIN',
-    companyId: '11111111-1111-4111-8111-111111111111',
     isActive: true,
   };
 

@@ -276,7 +276,7 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-> **Note:** In `backend/.env`, set strong random values for `JWT_SECRET` and `JWT_REFRESH_SECRET` in production. For local/open-source testing, `ALLOW_PUBLIC_ADMIN_REGISTRATION=true` lets any user register directly as `CANDIDATE`, `HR`, or `ADMIN`.
+> **Note:** In `backend/.env`, set strong random values for `JWT_SECRET` and `JWT_REFRESH_SECRET` in production. Keep `ALLOW_PUBLIC_ADMIN_REGISTRATION=false` in production (public `/register` creates `CANDIDATE` accounts; staff accounts are provisioned via `/admin` invitations). Set `ALLOW_PUBLIC_ADMIN_REGISTRATION=true` only for local demos.
 
 ### 3. Install Dependencies
 
@@ -330,14 +330,18 @@ Any user can register with any email address on `/register` and choose **Candida
 Run the full automated verification suite locally:
 
 ```bash
-# Backend TypeScript compilation check
+# Zero-warning ESLint & strict TypeScript checks
+npm --prefix backend run lint
 npm --prefix backend run build
-
-# Backend Jest + Supertest suite (48 suites, 543 tests)
-npm --prefix backend test
-
-# Frontend TypeScript & Vite production build
+npm --prefix frontend run lint
 npm --prefix frontend run build
+
+# Backend Jest + Supertest unit suite (49 suites, 555 tests) & real PostgreSQL integration suite
+npm --prefix backend test
+npm --prefix backend run test:integration
+
+# Unmocked Playwright E2E suite
+npm run test:e2e -- --project=chromium
 
 # Automated repository secret & credential scan
 node ./backend/node_modules/ts-node/dist/bin.js --project backend/tsconfig.json scripts/scan-secrets.ts

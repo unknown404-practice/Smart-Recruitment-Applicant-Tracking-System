@@ -1,6 +1,5 @@
 import {
   validateStageTransition,
-  ALLOWED_STAGE_TRANSITIONS,
   ALL_APPLICATION_STAGES,
   ApplicationStage,
 } from './stageMachine';

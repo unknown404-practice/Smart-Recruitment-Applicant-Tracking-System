@@ -85,34 +85,40 @@ export const RegisterPage: React.FC = () => {
           <p className="text-sm text-slate-500">Join Smart Employee to manage hiring or apply to jobs</p>
         </div>
 
-        {/* Role Selector Tabs */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase mb-2">
-            Select Your Role
-          </label>
-          <div className="grid grid-cols-3 gap-2 p-1 bg-slate-100 rounded-lg">
-            {(
-              [
-                { id: 'CANDIDATE', label: 'Candidate' },
-                { id: 'HR', label: 'HR / Recruiter' },
-                { id: 'ADMIN', label: 'Admin' },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setRole(item.id)}
-                className={`py-2 text-xs font-medium rounded-md transition ${
-                  role === item.id
-                    ? 'bg-white text-brand-700 shadow-sm font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+        {/* Role Selector Tabs (shown only when public admin/HR registration is explicitly enabled) */}
+        {import.meta.env.VITE_ALLOW_PUBLIC_ADMIN_REGISTRATION === 'true' ? (
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase mb-2">
+              Select Your Role
+            </label>
+            <div className="grid grid-cols-3 gap-2 p-1 bg-slate-100 rounded-lg">
+              {(
+                [
+                  { id: 'CANDIDATE', label: 'Candidate' },
+                  { id: 'HR', label: 'HR / Recruiter' },
+                  { id: 'ADMIN', label: 'Admin' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setRole(item.id)}
+                  className={`py-2 text-xs font-medium rounded-md transition ${
+                    role === item.id
+                      ? 'bg-white text-brand-700 shadow-sm font-semibold'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            Public registration creates a <strong className="text-slate-800">Candidate</strong> account. HR &amp; Admin accounts are provisioned via workspace invitation.
+          </div>
+        )}
 
         {/* Error Banner */}
         {errorMessage && (

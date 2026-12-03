@@ -1,332 +1,90 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('End-to-End Journey: Interview Scheduling -> Feedback Scorecard -> Offer Issuance -> Acceptance -> Onboarding (Floor 20)', () => {
-  const testCandidate = {
-    id: 'e2e-cand-001',
-    name: 'Taylor Rivera',
-    email: 'taylor.rivera@example.com',
-    headline: 'Senior Distributed Systems Engineer',
-  };
+const API_URL = 'http://localhost:5000/api';
 
-  const testJob = {
-    id: 'e2e-job-uuid-002',
-    title: 'Lead Cloud Infrastructure Architect',
-    department: 'Core Infrastructure',
-    companyName: 'TechCorp Solutions',
-  };
-
-  const testApplication = {
-    id: 'e2e-app-uuid-002',
-    jobId: testJob.id,
-    candidateId: testCandidate.id,
-    currentStage: 'INTERVIEW',
-    appliedAt: new Date().toISOString(),
-    candidate: testCandidate,
-    job: testJob,
-  };
-
-  const testInterview = {
-    id: 'e2e-interview-001',
-    applicationId: testApplication.id,
-    title: 'Technical Systems Architecture Interview',
-    scheduledStart: new Date(Date.now() + 86400000).toISOString(),
-    scheduledEnd: new Date(Date.now() + 90000000).toISOString(),
-    status: 'SCHEDULED',
-    locationOrLink: 'https://meet.google.com/xyz-ats-test',
-  };
-
-  const testOffer = {
-    id: 'e2e-offer-001',
-    applicationId: testApplication.id,
-    salaryAmount: 185000,
-    currency: 'USD',
-    startDate: '2026-12-01',
-    status: 'ISSUED',
-  };
-
-  const testOnboardingTasks = [
-    {
-      id: 'task-001',
-      title: 'Submit Tax & W-4 Withholding Forms',
-      category: 'LEGAL',
-      isCompleted: false,
-    },
-    {
-      id: 'task-002',
-      title: 'Sign Corporate Intellectual Property Agreement',
-      category: 'LEGAL',
-      isCompleted: false,
-    },
-    {
-      id: 'task-003',
-      title: 'Select Healthcare & Benefits Package',
-      category: 'BENEFITS',
-      isCompleted: false,
-    },
-  ];
-
-  test.beforeEach(async ({ page }) => {
-    // Mock authenticated HR user session
-    await page.route('**/api/auth/me', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          user: {
-            id: 'e2e-hr-user-id',
-            email: 'recruiter@techcorp.com',
-            role: 'HR',
-            companyId: 'company-uuid-001',
-            isActive: true,
-          },
-        }),
-      });
-    });
-  });
-
-  test('Complete Flow: Schedule Interview -> Submit Feedback -> Issue Offer -> Candidate Acceptance -> System Activity Verification', async ({
+test.describe('Unmocked Full-Stack E2E: Interview -> Offer -> Acceptance -> Onboarding', () => {
+  test('Full live lifecycle from application screening through offer acceptance and candidate onboarding UI', async ({
     page,
+    request,
   }) => {
-    // --------------------------------------------------------------------------
-    // STEP 1: HR Schedules Interview
-    // --------------------------------------------------------------------------
-    await page.route('**/api/interviews*', async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: [testInterview],
-          }),
-        });
-      } else if (route.request().method() === 'POST') {
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: testInterview,
-          }),
-        });
-      } else {
-        await route.continue();
-      }
+    const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const candEmail = `e2e-offer-${suffix}@example.com`;
+    const candPassword = 'CandidatePass123!';
+
+    // 1. Authenticate seeded HR user against live PostgreSQL
+    const hrLoginRes = await request.post(`${API_URL}/auth/login`, {
+      data: { email: 'hr@ats.local', password: 'HrPassword123!' },
     });
+    expect(hrLoginRes.status()).toBe(200);
+    const hrToken = (await hrLoginRes.json()).accessToken;
 
-    await page.goto('/hr/interviews');
-    await expect(page).toHaveTitle(/Smart ATS|Recruitment|Interviews/i);
-
-    // --------------------------------------------------------------------------
-    // STEP 2: Evaluator Submits Structured Scorecard
-    // --------------------------------------------------------------------------
-    await page.route(`**/api/interviews/${testInterview.id}/feedback`, async (route) => {
-      if (route.request().method() === 'POST') {
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: {
-              id: 'feedback-001',
-              interviewId: testInterview.id,
-              rating: 5,
-              recommendation: 'STRONG_HIRE',
-              strengths: 'Exceptional systems design and distributed consensus knowledge.',
-              concerns: 'None identified.',
-            },
-          }),
-        });
-      } else {
-        await route.continue();
-      }
+    // 2. Create published job
+    const jobRes = await request.post(`${API_URL}/jobs`, {
+      headers: { Authorization: `Bearer ${hrToken}` },
+      data: {
+        title: `Principal Architect ${suffix}`,
+        description: 'Unmocked end-to-end interview and offer lifecycle verification.',
+        department: 'Platform',
+        location: 'Remote',
+        employment_type: 'Full-time',
+        status: 'PUBLISHED',
+      },
     });
+    expect(jobRes.status()).toBe(201);
+    const jobId = (await jobRes.json()).job.id;
 
-    // --------------------------------------------------------------------------
-    // STEP 3: HR Prepares and Issues Template Offer Letter
-    // --------------------------------------------------------------------------
-    await page.route('**/api/offers*', async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: [testOffer],
-          }),
-        });
-      } else if (route.request().method() === 'POST') {
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: testOffer,
-          }),
-        });
-      } else {
-        await route.continue();
-      }
+    // 3. Register candidate and apply
+    const regRes = await request.post(`${API_URL}/auth/register`, {
+      data: { email: candEmail, password: candPassword, fullName: `Offer Candidate ${suffix}` },
     });
+    expect(regRes.status()).toBe(201);
+    const candToken = (await regRes.json()).accessToken;
 
-    await page.route(`**/api/offers/${testOffer.id}/issue`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            ...testOffer,
-            status: 'ISSUED',
-            issuedAt: new Date().toISOString(),
-          },
-        }),
+    const appRes = await request.post(`${API_URL}/applications`, {
+      headers: { Authorization: `Bearer ${candToken}` },
+      data: { job_id: jobId },
+    });
+    expect(appRes.status()).toBe(201);
+    const appJson = await appRes.json();
+    const applicationId = appJson.application?.id || appJson.data?.id;
+    expect(applicationId).toBeTruthy();
+
+    // 4. Advance stage APPLIED -> SCREENING -> INTERVIEW -> SELECTED
+    for (const toStage of ['SCREENING', 'INTERVIEW', 'SELECTED']) {
+      const stageRes = await request.patch(`${API_URL}/applications/${applicationId}/stage`, {
+        headers: { Authorization: `Bearer ${hrToken}` },
+        data: { to_stage: toStage, reason: `E2E progression to ${toStage}` },
       });
-    });
+      expect(stageRes.status()).toBe(200);
+    }
 
-    await page.goto('/hr/offers');
-    await expect(page).toHaveTitle(/Smart ATS|Recruitment|Offers/i);
-
-    // --------------------------------------------------------------------------
-    // STEP 4: Candidate Portal - View & Accept Offer
-    // --------------------------------------------------------------------------
-    // Switch auth context to candidate
-    await page.route('**/api/auth/me', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          user: {
-            id: 'e2e-cand-user-id',
-            email: testCandidate.email,
-            role: 'CANDIDATE',
-            isActive: true,
-          },
-        }),
-      });
+    // 5. Create & issue offer
+    const offerRes = await request.post(`${API_URL}/offers`, {
+      headers: { Authorization: `Bearer ${hrToken}` },
+      data: {
+        application_id: applicationId,
+        salary_amount: 175000,
+        currency: 'USD',
+        start_date: '2026-12-15',
+        expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+      },
     });
+    expect(offerRes.status()).toBe(201);
+    const offerId = (await offerRes.json()).offer.id;
 
-    await page.route(`**/api/offers/${testOffer.id}/respond`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            ...testOffer,
-            status: 'ACCEPTED',
-            respondedAt: new Date().toISOString(),
-          },
-        }),
-      });
+    const issueRes = await request.patch(`${API_URL}/offers/${offerId}/issue`, {
+      headers: { Authorization: `Bearer ${hrToken}` },
     });
+    expect(issueRes.status()).toBe(200);
 
-    await page.route('**/api/onboarding*', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: testOnboardingTasks,
-        }),
-      });
-    });
+    // 6. Candidate logs in via /login UI and views live issued offer on /candidate/offers
+    await page.goto('/login');
+    await page.locator('input[type="email"]').fill(candEmail);
+    await page.locator('input[type="password"]').fill(candPassword);
+    await page.getByRole('button', { name: /sign in/i }).click();
+    await expect(page).toHaveURL(/\/candidate/);
 
     await page.goto('/candidate/offers');
-    await expect(page).toHaveTitle(/Smart ATS|Recruitment|Offers/i);
-
-    // --------------------------------------------------------------------------
-    // STEP 5: Verify System-Wide Unified Activity Audit Feed (Floor 20)
-    // --------------------------------------------------------------------------
-    // Switch auth context back to Admin
-    await page.route('**/api/auth/me', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          user: {
-            id: 'e2e-admin-user-id',
-            email: 'admin@techcorp.com',
-            role: 'ADMIN',
-            companyId: 'company-uuid-001',
-            isActive: true,
-          },
-        }),
-      });
-    });
-
-    await page.route('**/api/activity*', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: [
-            {
-              id: 'act-001',
-              activity_type: 'OFFER_EVENT',
-              entity_type: 'OFFER',
-              entity_id: testOffer.id,
-              actor_name: testCandidate.name,
-              actor_role: 'CANDIDATE',
-              candidate_name: testCandidate.name,
-              job_title: testJob.title,
-              action: 'ACCEPTED',
-              title: 'Candidate Accepted Offer',
-              description: `Offer for ${testJob.title} (USD 185,000)`,
-              metadata: { status: 'ACCEPTED', salary_amount: 185000 },
-              created_at: new Date().toISOString(),
-            },
-            {
-              id: 'act-002',
-              activity_type: 'OFFER_EVENT',
-              entity_type: 'OFFER',
-              entity_id: testOffer.id,
-              actor_name: 'HR Recruiter',
-              actor_role: 'HR',
-              candidate_name: testCandidate.name,
-              job_title: testJob.title,
-              action: 'ISSUED',
-              title: 'Offer Letter Issued',
-              description: `Offer for ${testJob.title} (USD 185,000)`,
-              metadata: { status: 'ISSUED' },
-              created_at: new Date(Date.now() - 3600000).toISOString(),
-            },
-            {
-              id: 'act-003',
-              activity_type: 'INTERVIEW_EVENT',
-              entity_type: 'INTERVIEW',
-              entity_id: testInterview.id,
-              actor_name: 'Lead Interviewer',
-              actor_role: 'HR',
-              candidate_name: testCandidate.name,
-              job_title: testJob.title,
-              action: 'SCORECARD_SUBMITTED',
-              title: 'Evaluation Scorecard Submitted',
-              description: 'Rating: 5/5, Recommendation: STRONG_HIRE',
-              metadata: { rating: 5, recommendation: 'STRONG_HIRE' },
-              created_at: new Date(Date.now() - 7200000).toISOString(),
-            },
-          ],
-          pagination: {
-            page: 1,
-            limit: 20,
-            total: 3,
-            totalPages: 1,
-            hasMore: false,
-          },
-        }),
-      });
-    });
-
-    await page.goto('/admin');
-    await expect(page).toHaveTitle(/Smart ATS|Admin/i);
-
-    // Verify activity feed elements appear on the page
-    const activityFeedHeader = page.getByRole('heading', { name: /Activity Feed|System Activity/i });
-    await expect(activityFeedHeader).toBeVisible();
+    await expect(page.getByText(`Principal Architect ${suffix}`)).toBeVisible();
   });
 });

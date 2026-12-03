@@ -1,6 +1,5 @@
 import path from 'path';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const entrypoint = require('../../scripts/render-entrypoint');
 
 describe('Render Production Entrypoint (scripts/render-entrypoint.js)', () => {

@@ -25,7 +25,6 @@ jest.mock('../config/database', () => ({
 
 import request from 'supertest';
 import fs from 'fs';
-import path from 'path';
 import app from '../app';
 import { ensureStorageDirectory, getSafeStoragePath } from '../config/storage';
 
@@ -44,14 +43,7 @@ describe('Security & IDOR Auditing: Resume Streaming & Job Applications (Floor 1
     isActive: true,
   };
 
-  const hrUser = {
-    uid: 'hr-recruiter-uid-01',
-    email: 'recruiter@company.com',
-    role: 'HR',
-    isActive: true,
-  };
-
-  const resumeAliceId = '11111111-aaaa-4111-8111-111111111111';
+    const resumeAliceId = '11111111-aaaa-4111-8111-111111111111';
   const storedAliceFilename = 'alice-resume-secure.pdf';
   const jobId = '22222222-bbbb-4222-8222-222222222222';
   const appAliceId = '33333333-cccc-4333-8333-333333333333';

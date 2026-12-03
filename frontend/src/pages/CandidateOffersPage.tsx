@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CandidateOffer,
@@ -39,7 +39,7 @@ export const CandidateOffersPage: React.FC = () => {
 
   const candidateName = dbUser?.full_name || user?.displayName || 'Candidate';
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (authLoading || !user) return;
     setIsLoading(true);
     try {
@@ -65,7 +65,7 @@ export const CandidateOffersPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [authLoading, user]);
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -75,7 +75,7 @@ export const CandidateOffersPage: React.FC = () => {
       setTasks([]);
       setIsLoading(false);
     }
-  }, [authLoading, user?.uid, dbUser?.role]);
+  }, [authLoading, user, dbUser?.role, loadData]);
 
   // Accept Offer Handler
   const handleAcceptOffer = async (offerId: string, signature: string) => {

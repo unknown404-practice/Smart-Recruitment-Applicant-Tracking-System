@@ -61,22 +61,6 @@ describe('Candidate Offer Response API (/api/offers/:id/respond) & Security Guar
     isActive: true,
   };
 
-  const mockCandidateAUserRow = {
-    id: candidateAUserId,
-    full_name: 'Alex Morgan',
-    email: 'alex.morgan@test.com',
-    role: 'CANDIDATE',
-    company_id: null,
-  };
-
-  const mockCandidateBUserRow = {
-    id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-    full_name: 'Bob Candidate',
-    email: 'bob.unauthorized@test.com',
-    role: 'CANDIDATE',
-    company_id: null,
-  };
-
   const mockIssuedOfferRow = {
     id: offerId,
     application_id: appId,

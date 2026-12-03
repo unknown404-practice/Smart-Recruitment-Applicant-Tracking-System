@@ -1,222 +1,119 @@
-# Smart Recruitment & Applicant Tracking System - API Specification
+# Smart ATS — REST API Specification
 
-**Version:** 1.0.0 (Week 1 Foundation Milestone)  
-**Base URL:** `http://localhost:5000/api`  
-**Protocol:** HTTP/1.1 with JSON payloads  
-**Authentication:** Firebase ID Token (`Authorization: Bearer <idToken>`)
+## Overview
 
----
-
-## 1. Global Standards & Envelope Formats
-
-### 1.1 Success Response Envelope
-All successful requests return a `2xx` HTTP status code and standard JSON payload:
-```json
-{
-  "success": true,
-  "data": { ... } // or entity-specific root keys (e.g. "users", "company")
-}
-```
-
-### 1.2 Error Response Envelope
-All failed requests return an appropriate `4xx` or `5xx` HTTP status code:
-```json
-{
-  "success": false,
-  "error": {
-    "message": "Human-readable failure description",
-    "statusCode": 400,
-    "details": [ ... ] // Optional Zod validation field errors
-  }
-}
-```
-
-### 1.3 Security & Production Sanitization (SEC-04)
-In production environments (`NODE_ENV=production`), internal database exceptions, SQL queries, and stack traces are suppressed, returning:
-`"An unexpected internal server error occurred"` with status `500`.
+- **Base URL**: `http://localhost:5000/api` (or `https://<backend-host>/api`)
+- **Authentication**: Native HS256 JWT Bearer (`Authorization: Bearer <accessToken>`) with `scrypt` password hashing, refresh token rotation, and live PostgreSQL `is_active` + `token_version` session validation.
+- **Health Check**: `GET /api/health` → `{ success: true, message: "Smart ATS Backend is running", status: "healthy" }`
 
 ---
 
-## 2. Role-Based Access Control (RBAC) Matrix
+## 1. Authentication (`/api/auth`)
 
-| Endpoint Route | Method | Allowed Roles | Description |
+| Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `/api/health` | `GET` | Public | System and PostgreSQL connectivity healthcheck |
-| `/api/auth/sync` | `POST` | Authenticated | Synchronizes Firebase user account to PostgreSQL |
-| `/api/auth/me` | `GET` | Authenticated | Returns current authenticated user record |
-| `/api/admin/users` | `GET` | `ADMIN`, `SUPER_ADMIN` | Paginated user directory with role and status filtering |
-| `/api/admin/users/:id/role` | `PATCH` | `ADMIN`, `SUPER_ADMIN` | Updates user role and triggers custom claims sync |
-| `/api/admin/users/:id/status`| `PATCH`| `ADMIN`, `SUPER_ADMIN` | Activates or deactivates user; revokes sessions on disable |
-| `/api/admin/company` | `GET` | `ADMIN`, `SUPER_ADMIN` | Retrieves corporate settings and workspace config |
-| `/api/admin/company` | `PUT` | `ADMIN`, `SUPER_ADMIN` | Updates company name, domain, logo, and settings |
+| `POST` | `/api/auth/register` | Public | Registers a `CANDIDATE` user (`company_id = null`) and returns `{ accessToken, refreshToken, user }`. |
+| `POST` | `/api/auth/login` | Public | Authenticates email + password via `scrypt`, updates `last_login_at`, and issues JWT pair. |
+| `POST` | `/api/auth/refresh` | Public | Rotates a valid refresh token and verifies `token_version`. |
+| `POST` | `/api/auth/logout` | Bearer | Increments `token_version` to revoke active sessions. |
+| `GET` | `/api/auth/me` | Bearer | Returns the live authenticated user profile and role/company claims. |
+| `POST` | `/api/auth/accept-invite` | Public (Token) | Consumes a single-use SHA-256 invite token (`?token=...`), sets password, and activates the account. |
+| `POST` | `/api/auth/forgot-password` | Public | Generates a 1-hour SHA-256 password reset token and dispatches reset link (`/login?resetToken=...`). |
+| `POST` | `/api/auth/reset-password` | Public (Token) | Atomically consumes a single-use reset token, updates `password_hash`, and increments `token_version`. |
 
 ---
 
-## 3. Endpoints Documentation
+## 2. Admin & Tenant Governance (`/api/admin`)
 
-### 3.1 System Health
-#### `GET /api/health`
-Returns connection status of backend services and database connection pool.
-- **Headers:** None
-- **Response `200 OK`:**
-  ```json
-  {
-    "status": "healthy",
-    "timestamp": "2026-11-11T09:00:00.000Z",
-    "service": "smart-ats-backend",
-    "version": "0.1.0",
-    "database": {
-      "connected": true,
-      "totalCount": 5,
-      "idleCount": 4,
-      "waitingCount": 0
-    }
-  }
-  ```
-- **Response `503 Service Unavailable`:** Returned when database pool fails health probe.
+Restricted to `ADMIN` (strictly org-scoped to caller's `companyId`) and `SUPER_ADMIN` (cross-tenant).
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/admin/users` | Lists users (scoped to caller company for `ADMIN`). |
+| `POST` | `/api/admin/users/invite` | Invites a user or updates a same-org user and emails `/accept-invite?token=...`. |
+| `PATCH` | `/api/admin/users/:id/role` | Updates user role within caller organization. |
+| `PATCH` | `/api/admin/users/:id/status` | Activates/deactivates a same-org user and revokes sessions. |
+| `POST` | `/api/admin/users/sync-claims` | Re-syncs active user claims (org-scoped for `ADMIN`). |
+| `GET` | `/api/admin/company` | Retrieves caller organization workspace details. |
+| `PUT` | `/api/admin/company` | Updates caller organization workspace configuration. |
 
 ---
 
-### 3.2 Authentication & User Sync
-#### `POST /api/auth/sync`
-Idempotently provisions or updates a PostgreSQL user record upon Firebase authentication.
-- **Headers:** `Authorization: Bearer <idToken>`
-- **Request Body:**
-  ```json
-  {
-    "fullName": "Jane Doe",
-    "companyId": "00000000-0000-0000-0000-000000000001" // Optional UUID
-  }
-  ```
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "user": {
-      "id": "c1f2e3d4-...",
-      "firebase_uid": "fb_uid_123",
-      "email": "jane@example.com",
-      "full_name": "Jane Doe",
-      "role": "CANDIDATE",
-      "company_id": null,
-      "is_active": true,
-      "created_at": "2026-11-11T09:00:00.000Z"
-    }
-  }
-  ```
+## 3. Jobs (`/api/jobs`)
 
-#### `GET /api/auth/me`
-Retrieves the logged-in user profile from PostgreSQL based on token UID.
-- **Headers:** `Authorization: Bearer <idToken>`
-- **Response `200 OK`:** `{ "success": true, "user": { ... } }`
-- **Response `401 Unauthorized`:** Token missing, expired, or invalid.
-- **Response `403 Forbidden`:** User account deactivated in database (`is_active = false`).
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/jobs` | Optional Bearer | Public callers see `PUBLISHED` jobs; authenticated staff see their organization's jobs across statuses. |
+| `GET` | `/api/jobs/:id` | Optional Bearer | Retrieves single job detail (drafts restricted to owning org staff). |
+| `POST` | `/api/jobs` | `HR`, `RECRUITER`, `ADMIN`, `SUPER_ADMIN` | Creates a job requisition scoped to caller's `company_id`. |
+| `PUT` | `/api/jobs/:id` | `HR`, `RECRUITER`, `ADMIN`, `SUPER_ADMIN` | Updates job requisition within owning organization. |
+| `PATCH` | `/api/jobs/:id/status` | `HR`, `RECRUITER`, `ADMIN`, `SUPER_ADMIN` | Transitions job status (`DRAFT`, `PUBLISHED`, `CLOSED`, `ARCHIVED`). |
 
 ---
 
-### 3.3 Administration & User Management
-#### `GET /api/admin/users`
-Lists registered users with pagination, text search, and role filtering.
-- **Headers:** `Authorization: Bearer <idToken>` (Admin required)
-- **Query Parameters:**
-  - `page`: Integer (default: 1)
-  - `limit`: Integer (default: 20, max: 100)
-  - `q`: Search keyword matching email or full name
-  - `role`: Role filter (`ADMIN`, `HR`, `CANDIDATE`)
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "users": [
-      {
-        "id": "usr-uuid-1",
-        "firebase_uid": "seed-admin-001",
-        "email": "admin@ats.local",
-        "full_name": "Alex Admin",
-        "role": "ADMIN",
-        "company_id": "comp-uuid",
-        "company_name": "Acme Corp",
-        "is_active": true,
-        "created_at": "2026-11-10T12:00:00.000Z"
-      }
-    ],
-    "pagination": {
-      "total": 3,
-      "page": 1,
-      "limit": 20,
-      "totalPages": 1
-    }
-  }
-  ```
+## 4. Candidates & Resumes (`/api/candidates`, `/api/resumes`)
 
-#### `PATCH /api/admin/users/:id/role`
-Updates the RBAC role of a user and recalculates their Firebase Auth custom claims in real time.
-- **Headers:** `Authorization: Bearer <idToken>` (Admin required)
-- **Request Body:**
-  ```json
-  {
-    "role": "HR" // Allowed: "ADMIN", "HR", "CANDIDATE"
-  }
-  ```
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "message": "User role updated successfully",
-    "user": { ... }
-  }
-  ```
-- **Response `400 Bad Request`:** Invalid UUID format or illegal self-demotion attempted.
-
-#### `PATCH /api/admin/users/:id/status`
-Toggles user active state. Deactivation triggers immediate revocation of active refresh tokens via Firebase Admin SDK.
-- **Headers:** `Authorization: Bearer <idToken>` (Admin required)
-- **Request Body:**
-  ```json
-  {
-    "isActive": false
-  }
-  ```
-- **Response `200 OK`:**
-  ```json
-  {
-    "success": true,
-    "message": "User status updated successfully",
-    "user": { ... }
-  }
-  ```
-
-#### `GET /api/admin/company` & `PUT /api/admin/company`
-Retrieves or updates corporate workspace configuration (name, domain, logo, and JSON settings).
-- **Headers:** `Authorization: Bearer <idToken>` (Admin required)
-- **Request Body (PUT):**
-  ```json
-  {
-    "name": "Acme Corp Global",
-    "domain": "acme.com",
-    "logo_url": "https://cdn.example.com/logo.png",
-    "settings": {
-      "timezone": "UTC",
-      "defaultCurrency": "USD",
-      "autoScreening": true
-    }
-  }
-  ```
-- **Response `200 OK`:** `{ "success": true, "company": { ... } }`
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/candidates/me` | `CANDIDATE` | Returns candidate profile (including `seekingStatus`) and latest resume metadata. |
+| `PUT` | `/api/candidates/me` | `CANDIDATE` | Updates headline, summary, skills, experience, portfolio URLs, phone, and `seekingStatus` (`ACTIVELY_LOOKING`, `OPEN_TO_OFFERS`, `NOT_LOOKING`). |
+| `POST` | `/api/candidates/me/resume` | `CANDIDATE` | Uploads PDF/DOCX resume with magic-byte verification and SHA-256 checksum. |
+| `GET` | `/api/resumes/:id/download` | `CANDIDATE` (owner) or org Staff | Streams resume file with strict ownership/tenant authorization and safe path resolution. |
 
 ---
 
-## 4. Planned Tier 2 Endpoints Preview
+## 5. Applications & Pipeline (`/api/applications`)
 
-- **`POST /api/jobs`:** Create job requisition (Draft / Published).
-- **`GET /api/jobs`:** Public paginated job board search.
-- **`POST /api/applications`:** Submit candidate application with resume attachment.
-- **`PATCH /api/applications/:id/stage`:** Controlled Kanban stage transitions with audit notes.
-- **`GET /api/resumes/:id/download`:** Streaming resume download with ownership validation.
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/applications/me` | `CANDIDATE` | Lists the authenticated candidate's applications. |
+| `POST` | `/api/applications` | `CANDIDATE` | Submits an application to a `PUBLISHED` job. |
+| `DELETE` / `POST` | `/api/applications/:id/withdraw` | `CANDIDATE` (owner) | Transitions a non-terminal application to `WITHDRAWN`. |
+| `GET` | `/api/applications` | `HR`, `RECRUITER`, `ADMIN`, `SUPER_ADMIN` | Lists organization applications with filtering & pagination. |
+| `GET` | `/api/applications/:id/history` | Owner or org Staff | Returns chronological `application_stage_history` entries. |
+| `PATCH` | `/api/applications/:id/stage` | `HR`, `RECRUITER`, `ADMIN`, `SUPER_ADMIN` | Atomically transitions stage with `FOR UPDATE` row lock and mandatory audit reason. |
 
-## Hardened Endpoints (v1.1)
+---
 
-- `POST /api/auth/accept-invite` — Accepts a single-use SHA-256 invite token, sets password, and activates the invited user account.
-- `POST /api/auth/reset-password` — Consumes a single-use SHA-256 password reset token, updates password hash, and increments `token_version`.
-- `PATCH /api/offers/:id` (and `PUT /api/offers/:id`) — Updates compensation, currency, start date, or expiry on a `DRAFT` offer within the same tenant.
-- `DELETE /api/applications/:id/withdraw` (and `POST /api/applications/:id/withdraw`) — Allows the owning candidate to withdraw a non-terminal application (`WITHDRAWN` stage).
+## 6. Interviews & Scorecards (`/api/interviews`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/interviews` | Authenticated | Candidates see own interviews; staff see org interviews (including `scorecardCount`). |
+| `GET` | `/api/interviews/interviewers` | Staff | Lists active interviewers in caller organization. |
+| `POST` | `/api/interviews` | Staff | Schedules interview with advisory lock, overlap detection, and stage guard. |
+| `PATCH` | `/api/interviews/:id` | Staff | Reschedules or cancels interview and records a single audit log row. |
+| `POST` | `/api/interviews/:id/scorecard` | Staff / `INTERVIEWER` | Submits evaluator rating and hiring recommendation. |
+| `GET` | `/api/interviews/:id/scorecard` | Staff / `INTERVIEWER` | Retrieves submitted scorecards for an interview. |
+
+---
+
+## 7. Offers & Onboarding (`/api/offers`, `/api/onboarding`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/offers` | Authenticated | Candidates see own offers; staff see org offers. |
+| `GET` | `/api/offers/:id` | Owner or org Staff | Returns offer details and immutable HTML snapshot. |
+| `POST` | `/api/offers` | Staff | Creates a `DRAFT` offer with SHA-256 snapshot checksum. |
+| `PATCH` / `PUT` | `/api/offers/:id` | Staff | Updates compensation, currency, start date, or expiry on a `DRAFT` offer. |
+| `PATCH` | `/api/offers/:id/issue` | Staff | Issues offer and moves application to `OFFERED`. |
+| `POST` | `/api/offers/:id/respond` | `CANDIDATE` (owner) | Accepts (`HIRED` + onboarding tasks + HR notification) or declines offer. |
+| `GET` | `/api/onboarding` | Owner or org Staff | Lists onboarding tasks and completion stats. |
+| `PATCH` | `/api/onboarding/:id` | Owner or org Staff | Toggles onboarding task completion status. |
+
+---
+
+## 8. Notifications, Activity & Analytics (`/api/notifications`, `/api/activity`, `/api/analytics`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/notifications` | Authenticated | Lists caller's in-app notifications and unread count. |
+| `PATCH` | `/api/notifications/:id/read` | Authenticated | Marks notification read. |
+| `POST` | `/api/notifications/read-all` | Authenticated | Marks all caller notifications read. |
+| `GET` | `/api/notifications/logs` | `HR`, `ADMIN`, `SUPER_ADMIN` | Lists delivery logs (org-scoped for non-`SUPER_ADMIN`, clamped `limit`). |
+| `GET` | `/api/activity` | `HR`, `RECRUITER`, `ADMIN`, `SUPER_ADMIN` | Queries `fn_query_system_activity` with date-range normalization. |
+| `GET` | `/api/activity/types` | Staff | Lists activity event types. |
+| `GET` | `/api/analytics/summary` | `HR`, `HR_MANAGER`, `RECRUITER`, `ADMIN`, `SUPER_ADMIN` | Returns hiring funnel, conversion, and time-to-hire metrics via `fn_get_hiring_analytics_summary`. |
+| `GET` | `/api/analytics/filters` | Staff | Returns department and job facets for analytics filters. |
+
+All production `500` responses omit raw database/internal error details.

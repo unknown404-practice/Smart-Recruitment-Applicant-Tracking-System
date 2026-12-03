@@ -15,6 +15,8 @@ export interface CandidateProfile {
   linkedin_url?: string | null;
   github_url?: string | null;
   portfolio_url?: string | null;
+  seeking_status?: 'ACTIVELY_LOOKING' | 'OPEN_TO_OFFERS' | 'NOT_LOOKING';
+  seekingStatus?: 'ACTIVELY_LOOKING' | 'OPEN_TO_OFFERS' | 'NOT_LOOKING';
   created_at: string;
   updated_at: string;
 }
@@ -38,6 +40,8 @@ export interface UpdateProfileInput {
   linkedin_url?: string | null;
   github_url?: string | null;
   portfolio_url?: string | null;
+  seeking_status?: 'ACTIVELY_LOOKING' | 'OPEN_TO_OFFERS' | 'NOT_LOOKING';
+  seekingStatus?: 'ACTIVELY_LOOKING' | 'OPEN_TO_OFFERS' | 'NOT_LOOKING';
 }
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB

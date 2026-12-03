@@ -154,6 +154,40 @@ export async function resetPassword(email: string): Promise<void> {
 }
 
 /**
+ * Completes a password reset using a single-use reset token from email link.
+ */
+export async function completePasswordReset(token: string, newPassword: string): Promise<void> {
+  try {
+    await axios.post(`${API_BASE_URL}/auth/reset-password`, { token, newPassword });
+  } catch (error: any) {
+    throw new Error(formatAuthError(error));
+  }
+}
+
+/**
+ * Accepts a workspace invitation token and activates the invited user account.
+ */
+export async function acceptInvite(
+  token: string,
+  password: string,
+  fullName?: string
+): Promise<JwtAuthResponse> {
+  try {
+    const res = await axios.post<JwtAuthResponse>(`${API_BASE_URL}/auth/accept-invite`, {
+      token,
+      password,
+      ...(fullName ? { fullName } : {}),
+    });
+    if (res.data?.accessToken) {
+      setAuthTokens(res.data.accessToken, res.data.refreshToken);
+    }
+    return res.data;
+  } catch (error: any) {
+    throw new Error(formatAuthError(error));
+  }
+}
+
+/**
  * Signs out current user, revokes refresh tokens on server, and clears local JWT storage.
  */
 export async function logoutUser(): Promise<void> {
