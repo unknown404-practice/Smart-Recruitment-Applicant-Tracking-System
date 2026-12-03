@@ -1,12 +1,11 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import { API_BASE_URL } from '../config/api';
 import {
   clearAuthTokens,
   getAccessToken,
   getRefreshToken,
   refreshSessionTokens,
 } from './authService';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 /**
  * Pre-configured Axios instance with automatic JWT Bearer token injection

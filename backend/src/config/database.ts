@@ -6,10 +6,19 @@ dotenv.config();
 /**
  * PostgreSQL Connection Pool Configuration
  */
+const shouldUseDatabaseUrlSsl =
+  process.env.DB_SSL === 'true' ||
+  (process.env.DB_SSL !== 'false' &&
+    Boolean(
+      process.env.DATABASE_URL &&
+        (process.env.DATABASE_URL.includes('sslmode=require') ||
+          process.env.RENDER === 'true')
+    ));
+
 const poolConfig = process.env.DATABASE_URL
   ? {
       connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      ssl: shouldUseDatabaseUrlSsl ? { rejectUnauthorized: false } : undefined,
       max: Number(process.env.DB_POOL_MAX) || 10,
       min: Number(process.env.DB_POOL_MIN) || 2,
       connectionTimeoutMillis: Number(process.env.DB_CONNECTION_TIMEOUT_MS) || 5000,

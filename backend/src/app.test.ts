@@ -77,6 +77,7 @@ describe('Backend Server - Base Endpoints', () => {
 
     expect(res.headers).toHaveProperty('x-content-type-options', 'nosniff');
     expect(res.headers).toHaveProperty('x-frame-options');
+    expect(res.headers).toHaveProperty('cross-origin-resource-policy', 'cross-origin');
   });
 
   it('CORS preflight OPTIONS request returns allowed methods and origin headers', async () => {
@@ -98,6 +99,45 @@ describe('Backend Server - Base Endpoints', () => {
     expect(res.body).toHaveProperty('success', false);
     expect(res.body.error).toHaveProperty('statusCode', 403);
     expect(res.body.error.message).toContain('Origin not allowed by CORS');
+  });
+
+  it('configures trust proxy for Render/Vercel reverse proxies', () => {
+    expect(app.get('trust proxy')).toBe(1);
+  });
+
+  it('CORS allows configured FRONTEND_URL exact and wildcard preview origins while blocking spoofed domains', async () => {
+    const originalFrontendUrl = process.env.FRONTEND_URL;
+    process.env.FRONTEND_URL = 'https://smart-ats.vercel.app,https://smart-ats-*.vercel.app';
+
+    try {
+      const exactRes = await request(app)
+        .get('/api/health')
+        .set('Origin', 'https://smart-ats.vercel.app');
+      expect(exactRes.status).toBe(200);
+      expect(exactRes.headers['access-control-allow-origin']).toBe('https://smart-ats.vercel.app');
+
+      const previewRes = await request(app)
+        .get('/api/health')
+        .set('Origin', 'https://smart-ats-pr-42.vercel.app');
+      expect(previewRes.status).toBe(200);
+      expect(previewRes.headers['access-control-allow-origin']).toBe('https://smart-ats-pr-42.vercel.app');
+
+      const spoofRes = await request(app)
+        .get('/api/health')
+        .set('Origin', 'https://smart-ats-evil.attacker.com');
+      expect(spoofRes.status).toBe(403);
+
+      const multiSubdomainRes = await request(app)
+        .get('/api/health')
+        .set('Origin', 'https://smart-ats-foo.bar.vercel.app');
+      expect(multiSubdomainRes.status).toBe(403);
+    } finally {
+      if (originalFrontendUrl === undefined) {
+        delete process.env.FRONTEND_URL;
+      } else {
+        process.env.FRONTEND_URL = originalFrontendUrl;
+      }
+    }
   });
 
   it('POST with malformed JSON body returns 400 Bad Request via error handler', async () => {

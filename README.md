@@ -32,6 +32,7 @@
 8. [Complete Installation & Manual Setup](#8-complete-installation--manual-setup)
 9. [Default Credentials & Role Access](#9-default-credentials--role-access)
 10. [Verification & Test Suite](#10-verification--test-suite)
+11. [Production Deployment (Vercel + Render)](#production-deployment-vercel--render)
 
 ---
 
@@ -285,6 +286,17 @@ npm --prefix backend run seed
 npm --prefix backend run dev
 npm --prefix frontend run dev
 ```
+
+---
+
+## Production Deployment (Vercel + Render)
+
+Ready-to-use deployment manifests are included for splitting the stack across **Vercel** (Frontend SPA) and **Render** (Express Backend + PostgreSQL 15):
+
+* **Render Blueprint:** [`render.yaml`](render.yaml) provisions PostgreSQL 15, the Node backend (`npm run start:prod` with automatic advisory-locked migrations, demo user seeding, SSL, and `/api/health` checks), and persistent disk storage.
+* **Vercel Config:** [`frontend/vercel.json`](frontend/vercel.json) (when Root Directory is `frontend`) and [`vercel.json`](vercel.json) (when deploying from repository root) configure Vite builds, SPA routing rewrites, immutable asset caching, and security headers.
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for step-by-step setup and environment variable details.
 
 ---
 

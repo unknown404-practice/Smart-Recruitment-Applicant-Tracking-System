@@ -1,0 +1,57 @@
+databases:
+  - name: smart-ats-db
+    databaseName: smart_ats_db
+    user: smart_ats_user
+    postgresMajorVersion: "15"
+    plan: free
+
+services:
+  - type: web
+    name: smart-ats-backend
+    runtime: node
+    rootDir: backend
+    # Note: Persistent disk requires Starter plan or higher.
+    # For a $0/mo Free-tier test deploy, change plan to `free`, remove the `disk:` block,
+    # and set UPLOAD_DIR to `/tmp/uploads` (ephemeral storage).
+    plan: starter
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: smart-ats-uploads
+      mountPath: /var/data/uploads
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: smart-ats-db
+          property: connectionString
+      - key: DB_SSL
+        value: "true"
+      - key: DB_POOL_MIN
+        value: "2"
+      - key: DB_POOL_MAX
+        value: "10"
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: MAX_UPLOAD_BYTES
+        value: "5242880"
+      - key: FRONTEND_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_TTL_SECONDS
+        value: "3600"
+      - key: JWT_REFRESH_TTL_SECONDS
+        value: "604800"
+      - key: ALLOW_PUBLIC_ADMIN_REGISTRATION
+        value: "true"
+      - key: SEED_DEMO_USERS
+        value: "true"
+      - key: EMAIL_MODE
+        value: SIMULATED

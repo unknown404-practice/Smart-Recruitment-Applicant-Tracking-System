@@ -24,25 +24,51 @@ import { generalRateLimiter, authRateLimiter, submissionRateLimiter } from './mi
 
 const app: Application = express();
 
-// Security Middleware
-app.use(helmet());
+// Trust first reverse proxy hop (Render, Vercel, Nginx) for accurate client IP & HTTPS proto
+app.set('trust proxy', 1);
 
-// Multi-Origin CORS Configuration (BUG-07 & Localhost/127.0.0.1 Dual Resolution)
+// Security Middleware (allow cross-origin resource loading for Vercel frontend -> Render backend)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
+// Multi-Origin CORS Configuration (BUG-07, Localhost/127.0.0.1 & Vercel/Render Support)
 const defaultAllowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ];
-const rawFrontendUrls = (process.env.FRONTEND_URL || '').split(',');
-const allowedOrigins = Array.from(
-  new Set([
-    ...defaultAllowedOrigins,
-    ...rawFrontendUrls
-      .map((origin) => origin.trim().replace(/\/+$/, ''))
-      .filter(Boolean),
-  ])
-);
+
+function isOriginAllowed(origin: string): boolean {
+  const normalizedOrigin = origin.replace(/\/+$/, '');
+  const rawFrontendUrls = (process.env.FRONTEND_URL || '').split(',');
+  const configuredOrigins = rawFrontendUrls
+    .map((entry) => entry.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  const exactOrigins = new Set([...defaultAllowedOrigins]);
+  const wildcardPatterns: RegExp[] = [];
+
+  for (const entry of configuredOrigins) {
+    if (entry.includes('*')) {
+      const escaped = entry
+        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*/g, '[^./]+');
+      wildcardPatterns.push(new RegExp(`^${escaped}$`));
+    } else {
+      exactOrigins.add(entry);
+    }
+  }
+
+  if (exactOrigins.has(normalizedOrigin)) {
+    return true;
+  }
+
+  return wildcardPatterns.some((pattern) => pattern.test(normalizedOrigin));
+}
 
 app.use(
   cors({
@@ -51,8 +77,7 @@ app.use(
       if (!origin) {
         return callback(null, true);
       }
-      const normalizedOrigin = origin.replace(/\/+$/, '');
-      if (allowedOrigins.includes(normalizedOrigin)) {
+      if (isOriginAllowed(origin)) {
         return callback(null, true);
       }
       const corsError: Error & { status?: number; statusCode?: number } = new Error(`Origin ${origin} not allowed by CORS`);

@@ -1,6 +1,5 @@
 import axios from 'axios';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+import { API_BASE_URL } from '../config/api';
 
 const ACCESS_TOKEN_KEY = 'smart_ats_access_token';
 const REFRESH_TOKEN_KEY = 'smart_ats_refresh_token';
