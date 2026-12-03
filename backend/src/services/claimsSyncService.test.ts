@@ -1,20 +1,14 @@
 import { syncUserClaims, isValidAtsRole, getUserClaims, revokeUserSessions } from './claimsSyncService';
-import * as firebaseAdminModule from '../config/firebaseAdmin';
 
-jest.mock('../config/firebaseAdmin', () => ({
-  setCustomClaims: jest.fn().mockResolvedValue(undefined),
-  adminAuth: {
-    getUser: jest.fn().mockResolvedValue({
-      uid: 'user-123',
-      customClaims: { role: 'RECRUITER', companyId: 'comp-456' },
-    }),
-    revokeRefreshTokens: jest.fn().mockResolvedValue(undefined),
-  },
+const mockQuery = jest.fn();
+
+jest.mock('../config/database', () => ({
+  query: (...args: any[]) => mockQuery(...args),
 }));
 
-describe('Claims Sync Service', () => {
+describe('Claims Sync Service (JWT / DB Session Rotation)', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    mockQuery.mockReset();
   });
 
   describe('isValidAtsRole', () => {
@@ -27,19 +21,12 @@ describe('Claims Sync Service', () => {
   });
 
   describe('syncUserClaims', () => {
-    it('should sync claims successfully for valid user and role', async () => {
+    it('should validate and normalize claims for valid user and role', async () => {
       const result = await syncUserClaims('user-123', 'admin', 'comp-999');
 
       expect(result.success).toBe(true);
       expect(result.claims.role).toBe('ADMIN');
       expect(result.claims.companyId).toBe('comp-999');
-      expect(firebaseAdminModule.setCustomClaims).toHaveBeenCalledWith(
-        'user-123',
-        expect.objectContaining({
-          role: 'ADMIN',
-          companyId: 'comp-999',
-        })
-      );
     });
 
     it('should throw an error for an invalid role', async () => {
@@ -47,19 +34,39 @@ describe('Claims Sync Service', () => {
     });
 
     it('should throw an error if UID is missing', async () => {
-      await expect(syncUserClaims('', 'ADMIN')).rejects.toThrow(/valid Firebase UID is required/);
+      await expect(syncUserClaims('', 'ADMIN')).rejects.toThrow(/valid user identifier is required/);
     });
   });
 
   describe('getUserClaims & revokeUserSessions', () => {
-    it('should retrieve existing custom claims', async () => {
+    it('should retrieve existing database authorization claims', async () => {
+      mockQuery.mockResolvedValueOnce({
+        rows: [
+          {
+            role: 'HR',
+            company_id: 'comp-456',
+            is_active: true,
+            token_version: 2,
+          },
+        ],
+      });
+
       const claims = await getUserClaims('user-123');
-      expect(claims).toEqual({ role: 'RECRUITER', companyId: 'comp-456' });
+      expect(claims).toEqual({
+        role: 'HR',
+        companyId: 'comp-456',
+        isActive: true,
+        tokenVersion: 2,
+      });
     });
 
-    it('should invoke revokeRefreshTokens', async () => {
+    it('should revoke refresh sessions by incrementing token_version', async () => {
+      mockQuery.mockResolvedValueOnce({ rows: [] });
       await revokeUserSessions('user-123');
-      expect(firebaseAdminModule.adminAuth.revokeRefreshTokens).toHaveBeenCalledWith('user-123');
+      expect(mockQuery).toHaveBeenCalledWith(
+        expect.stringContaining('token_version = COALESCE(token_version, 0) + 1'),
+        ['user-123']
+      );
     });
   });
 });

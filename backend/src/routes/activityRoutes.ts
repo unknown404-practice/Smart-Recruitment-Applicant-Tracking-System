@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { authenticateFirebase, requireRole } from '../middleware/authMiddleware';
+import { authenticateJwt, requireRole } from '../middleware/authMiddleware';
 import { getActivityFeed, getActivityTypes } from '../controllers/activityController';
 
 const router = Router();
 
-// Protect all /api/activity routes with Firebase authentication
-router.use(authenticateFirebase);
+// Protect all /api/activity routes with JWT authentication
+router.use(authenticateJwt);
 
 /**
  * GET /api/activity/types

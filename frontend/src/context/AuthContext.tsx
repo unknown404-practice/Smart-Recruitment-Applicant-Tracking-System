@@ -1,14 +1,21 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { User, onAuthStateChanged } from 'firebase/auth';
-import { auth } from '../config/firebaseClient';
 import {
+  clearAuthTokens,
+  getAccessToken,
+  getRefreshToken,
   loginWithEmail,
-  registerWithEmail,
-  loginWithGoogle,
   logoutUser,
+  registerWithEmail,
   resetPassword as resetPasswordApi,
 } from '../services/authService';
-import { syncUserWithBackend, fetchCurrentUserProfile } from '../services/apiClient';
+import { fetchCurrentUserProfile } from '../services/apiClient';
+
+export interface AuthUser {
+  uid: string;
+  email: string;
+  displayName?: string | null;
+  photoURL?: string | null;
+}
 
 export interface DbUserProfile {
   id: string;
@@ -23,14 +30,13 @@ export interface DbUserProfile {
 }
 
 export interface AuthContextType {
-  user: User | null;
+  user: AuthUser | null;
   dbUser: DbUserProfile | null;
   role: string;
   loading: boolean;
   error: string | null;
   signIn: (email: string, pass: string, role?: string) => Promise<DbUserProfile | null>;
   signUp: (email: string, pass: string, fullName: string, role?: string) => Promise<DbUserProfile | null>;
-  signInWithGoogle: (role?: string) => Promise<DbUserProfile | null>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -38,151 +44,81 @@ export interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Module-level deduplication and pending intent map (immune to React StrictMode & Vite HMR remounts)
-const activeSyncPromises = new Map<string, Promise<DbUserProfile | null>>();
-const pendingIntentByEmail = new Map<string, { fullName?: string; role?: string }>();
-let manualAuthFlowDepth = 0;
+function toAuthUser(profile: DbUserProfile | null): AuthUser | null {
+  if (!profile) return null;
+  return {
+    uid: profile.firebase_uid || profile.id,
+    email: profile.email,
+    displayName: profile.full_name,
+    photoURL: profile.avatar_url || null,
+  };
+}
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [dbUser, setDbUser] = useState<DbUserProfile | null>(null);
-  const [tokenRole, setTokenRole] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const syncProfile = async (
-    firebaseUser: User,
-    extraData?: { fullName?: string; role?: string }
-  ): Promise<DbUserProfile | null> => {
-    const emailKey = (firebaseUser.email || '').toLowerCase();
-    const pendingIntent = emailKey ? pendingIntentByEmail.get(emailKey) : undefined;
-    const effectiveRole = extraData?.role || pendingIntent?.role || undefined;
-    const effectiveFullName =
-      extraData?.fullName || pendingIntent?.fullName || firebaseUser.displayName || undefined;
-    const syncKey = firebaseUser.uid;
-
-    const existingSync = activeSyncPromises.get(syncKey);
-    if (existingSync) {
-      return existingSync;
+  const hydrateSession = async (): Promise<DbUserProfile | null> => {
+    const hasToken = Boolean(getAccessToken() || getRefreshToken());
+    if (!hasToken) {
+      setUser(null);
+      setDbUser(null);
+      return null;
     }
 
-    const syncPromise = (async () => {
-      try {
-        const syncResult = await syncUserWithBackend({
-          fullName: effectiveFullName,
-          role: effectiveRole,
-          avatarUrl: firebaseUser.photoURL || undefined,
-        });
-
-        // Force token refresh once to capture newly minted Firebase Custom Claims
-        try {
-          await firebaseUser.getIdToken(true);
-          const refreshedResult = await firebaseUser.getIdTokenResult();
-          const refreshedClaimRole = (refreshedResult.claims.role as string) || null;
-          if (refreshedClaimRole) {
-            setTokenRole(refreshedClaimRole.toUpperCase());
-          } else if (syncResult?.user?.role) {
-            setTokenRole(String(syncResult.user.role).toUpperCase());
-          }
-        } catch (tokenErr) {
-          console.warn('[AuthProvider] Forced token refresh warning:', tokenErr);
-        }
-
-        if (syncResult?.user) {
-          setDbUser(syncResult.user);
-          return syncResult.user;
-        }
+    try {
+      const data = await fetchCurrentUserProfile();
+      const profile = (data?.user as DbUserProfile) || null;
+      if (profile && profile.is_active === false) {
+        clearAuthTokens();
+        setUser(null);
+        setDbUser(null);
         return null;
-      } catch (syncErr: any) {
-        if (syncErr?.response?.status === 403) {
-          // Account deactivated by administrator — sign out immediately and bubble clear error
-          const deactivatedMsg =
-            syncErr.response?.data?.message ||
-            syncErr.response?.data?.error?.message ||
-            'Your account has been deactivated by an administrator.';
-          await logoutUser().catch(() => {});
-          setUser(null);
-          setDbUser(null);
-          setTokenRole(null);
-          throw new Error(deactivatedMsg);
-        }
-
-        console.warn('[AuthProvider] Sync warning:', syncErr.message);
-        try {
-          const fetched = await fetchCurrentUserProfile();
-          if (fetched?.user) {
-            setDbUser(fetched.user);
-            return fetched.user;
-          }
-        } catch {
-          // Propagate unavailable/rate-limit state instead of forging a fake client role
-        }
-        throw syncErr;
-      } finally {
-        activeSyncPromises.delete(syncKey);
-        if (emailKey && pendingIntentByEmail.has(emailKey)) {
-          pendingIntentByEmail.delete(emailKey);
-        }
       }
-    })();
-
-    activeSyncPromises.set(syncKey, syncPromise);
-    return syncPromise;
+      setDbUser(profile);
+      setUser(toAuthUser(profile));
+      setError(null);
+      return profile;
+    } catch {
+      clearAuthTokens();
+      setUser(null);
+      setDbUser(null);
+      return null;
+    }
   };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (currentUser) {
-        // Defer state/sync if signIn/signUp/signInWithGoogle owns the active registration/login flow
-        if (manualAuthFlowDepth > 0) {
-          return;
-        }
-        setUser(currentUser);
-        try {
-          const tokenRes = await currentUser.getIdTokenResult();
-          const claimRole = (tokenRes.claims.role as string) || null;
-          if (claimRole) {
-            setTokenRole(claimRole.toUpperCase());
-          }
-        } catch {
-          // ignore token parse errors
-        }
-        try {
-          await syncProfile(currentUser);
-          setError(null);
-        } catch (err: any) {
-          setError(err.message || 'Authentication session validation failed.');
-        }
-      } else {
-        setUser(null);
-        setDbUser(null);
-        setTokenRole(null);
+    let active = true;
+    (async () => {
+      await hydrateSession();
+      if (active) {
+        setLoading(false);
       }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const signIn = async (email: string, pass: string, role?: string): Promise<DbUserProfile | null> => {
+  const signIn = async (
+    email: string,
+    pass: string,
+    _role?: string
+  ): Promise<DbUserProfile | null> => {
     setError(null);
     setLoading(true);
-    manualAuthFlowDepth += 1;
-    const emailKey = email.trim().toLowerCase();
-    if (role) {
-      pendingIntentByEmail.set(emailKey, { role });
-    }
     try {
-      const cred = await loginWithEmail(email, pass);
-      const synced = await syncProfile(cred.user, role ? { role } : undefined);
-      setUser(cred.user);
-      return synced;
+      const res = await loginWithEmail(email, pass);
+      const profile = (res?.user as DbUserProfile) || null;
+      setDbUser(profile);
+      setUser(toAuthUser(profile));
+      return profile;
     } catch (err: any) {
-      pendingIntentByEmail.delete(emailKey);
       setError(err.message || 'Failed to sign in');
       throw err;
     } finally {
-      manualAuthFlowDepth = Math.max(0, manualAuthFlowDepth - 1);
       setLoading(false);
     }
   };
@@ -195,42 +131,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   ): Promise<DbUserProfile | null> => {
     setError(null);
     setLoading(true);
-    manualAuthFlowDepth += 1;
-    const emailKey = email.trim().toLowerCase();
-    pendingIntentByEmail.set(emailKey, { fullName, role });
     try {
-      const cred = await registerWithEmail(fullName, email, pass);
-      const synced = await syncProfile(cred.user, { fullName, role });
-      setUser(cred.user);
-      return synced;
+      const res = await registerWithEmail(fullName, email, pass, role);
+      const profile = (res?.user as DbUserProfile) || null;
+      setDbUser(profile);
+      setUser(toAuthUser(profile));
+      return profile;
     } catch (err: any) {
-      pendingIntentByEmail.delete(emailKey);
       setError(err.message || 'Failed to register account');
       throw err;
     } finally {
-      manualAuthFlowDepth = Math.max(0, manualAuthFlowDepth - 1);
-      setLoading(false);
-    }
-  };
-
-  const signInWithGoogle = async (role?: string): Promise<DbUserProfile | null> => {
-    setError(null);
-    setLoading(true);
-    manualAuthFlowDepth += 1;
-    try {
-      const cred = await loginWithGoogle();
-      const emailKey = (cred.user.email || '').toLowerCase();
-      if (emailKey && role) {
-        pendingIntentByEmail.set(emailKey, { role });
-      }
-      const synced = await syncProfile(cred.user, { role });
-      setUser(cred.user);
-      return synced;
-    } catch (err: any) {
-      setError(err.message || 'Google sign-in failed');
-      throw err;
-    } finally {
-      manualAuthFlowDepth = Math.max(0, manualAuthFlowDepth - 1);
       setLoading(false);
     }
   };
@@ -242,7 +152,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       await logoutUser();
       setUser(null);
       setDbUser(null);
-      setTokenRole(null);
     } catch (err: any) {
       setError(err.message || 'Failed to sign out');
       throw err;
@@ -262,12 +171,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const refreshProfile = async (): Promise<void> => {
-    if (auth.currentUser) {
-      await syncProfile(auth.currentUser);
-    }
+    await hydrateSession();
   };
 
-  const role = (dbUser?.role || tokenRole || 'CANDIDATE').toUpperCase();
+  const role = (dbUser?.role || 'CANDIDATE').toUpperCase();
 
   return (
     <AuthContext.Provider
@@ -279,7 +186,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         error,
         signIn,
         signUp,
-        signInWithGoogle,
         signOut,
         resetPassword,
         refreshProfile,

@@ -6,15 +6,17 @@ jest.mock('./config/database', () => ({
   closeDatabasePool: jest.fn().mockResolvedValue(undefined),
 }));
 
-jest.mock('./config/firebaseAdmin', () => ({
-  verifyFirebaseIdToken: jest.fn().mockResolvedValue({ uid: 'test-user', email: 'test@example.com' }),
-  setCustomClaims: jest.fn().mockResolvedValue(undefined),
-  isAuthEmulatorEnabled: jest.fn().mockReturnValue(true),
-  firebaseAdminApp: { name: '[DEFAULT]' },
-  adminAuth: {
-    getUser: jest.fn(),
-    revokeRefreshTokens: jest.fn(),
-  },
+jest.mock('./services/jwtService', () => ({
+  verifyAccessToken: jest.fn().mockResolvedValue({
+    sub: 'test-user',
+    uid: 'test-user',
+    email: 'test@example.com',
+    role: 'CANDIDATE',
+  }),
+  verifyRefreshToken: jest.fn(),
+  signAccessToken: jest.fn(),
+  signRefreshToken: jest.fn(),
+  signAuthTokens: jest.fn(),
 }));
 
 import request from 'supertest';

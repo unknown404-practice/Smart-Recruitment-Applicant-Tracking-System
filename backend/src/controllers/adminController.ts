@@ -290,15 +290,15 @@ export async function updateUserRole(req: Request, res: Response): Promise<void>
       return;
     }
 
-    // Synchronize Firebase custom claims
+    // Synchronize JWT role claims and rotate token version
     try {
       await syncUserClaims(targetUser.firebase_uid, role, effectiveCompanyId);
     } catch (claimError: any) {
-      console.error(`[Admin Role Update] Failed to sync Firebase claims: ${claimError.message}`);
+      console.error(`[Admin Role Update] Failed to sync JWT claims: ${claimError.message}`);
       res.status(502).json({
         success: false,
         error: {
-          message: `Failed to synchronize role claims with Firebase Auth: ${claimError.message}`,
+          message: `Failed to synchronize role claims with JWT Auth: ${claimError.message}`,
           statusCode: 502,
         },
       });

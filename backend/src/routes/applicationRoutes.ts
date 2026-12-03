@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateFirebase, requireRole } from '../middleware/authMiddleware';
+import { authenticateJwt, requireRole } from '../middleware/authMiddleware';
 import { requireCandidateRole } from './candidateRoutes';
 import {
   submitApplication,
@@ -15,8 +15,8 @@ import { validateRequest } from '../middleware/validateRequest';
 
 const router = Router();
 
-// Protect all /api/applications endpoints with Firebase authentication
-router.use(authenticateFirebase);
+// Protect all /api/applications endpoints with JWT authentication
+router.use(authenticateJwt);
 
 /**
  * GET /api/applications

@@ -9,7 +9,7 @@ import {
   updateJobSchema,
   updateJobStatusSchema,
 } from '../controllers/jobController';
-import { authenticateFirebase, optionalAuthenticateFirebase, requireRole } from '../middleware/authMiddleware';
+import { authenticateJwt, optionalAuthenticateJwt, requireRole } from '../middleware/authMiddleware';
 import { validateRequest } from '../middleware/validateRequest';
 import { publicCache } from '../middleware/cacheControl';
 
@@ -18,13 +18,13 @@ const router = Router();
 // Public & Candidate Read Access with Optional Auth, Caching and ETag Validation
 router.get(
   '/',
-  optionalAuthenticateFirebase,
+  optionalAuthenticateJwt,
   publicCache({ maxAgeSeconds: 60, staleWhileRevalidateSeconds: 30, vary: ['Accept-Encoding', 'Origin', 'Authorization'] }),
   listJobs
 );
 router.get(
   '/:id',
-  optionalAuthenticateFirebase,
+  optionalAuthenticateJwt,
   publicCache({ maxAgeSeconds: 60, staleWhileRevalidateSeconds: 30, vary: ['Accept-Encoding', 'Origin', 'Authorization'] }),
   getJobById
 );
@@ -32,7 +32,7 @@ router.get(
 // Staff-Only Protected Mutation Routes (ADMIN and HR)
 router.post(
   '/',
-  authenticateFirebase,
+  authenticateJwt,
   requireRole(['ADMIN', 'HR']),
   validateRequest({ body: createJobSchema }),
   createJob
@@ -40,7 +40,7 @@ router.post(
 
 router.put(
   '/:id',
-  authenticateFirebase,
+  authenticateJwt,
   requireRole(['ADMIN', 'HR']),
   validateRequest({ body: updateJobSchema }),
   updateJob
@@ -48,7 +48,7 @@ router.put(
 
 router.patch(
   '/:id/status',
-  authenticateFirebase,
+  authenticateJwt,
   requireRole(['ADMIN', 'HR']),
   validateRequest({ body: updateJobStatusSchema }),
   updateJobStatus

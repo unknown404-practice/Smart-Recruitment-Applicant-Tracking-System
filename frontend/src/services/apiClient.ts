@@ -1,10 +1,15 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
-import { auth } from '../config/firebaseClient';
+import {
+  clearAuthTokens,
+  getAccessToken,
+  getRefreshToken,
+  refreshSessionTokens,
+} from './authService';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 /**
- * Pre-configured Axios instance with automatic Firebase ID Token injection
+ * Pre-configured Axios instance with automatic JWT Bearer token injection
  */
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -12,26 +17,16 @@ export const apiClient: AxiosInstance = axios.create({
 });
 
 /**
- * Request interceptor: injects fresh Firebase ID Token into Authorization header
+ * Request interceptor: injects active JWT access token into Authorization header
  */
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    try {
-      if (typeof auth.authStateReady === 'function') {
-        await auth.authStateReady();
+    const token = getAccessToken();
+    if (token) {
+      if (config.headers && typeof (config.headers as any).set === 'function') {
+        (config.headers as any).set('Authorization', `Bearer ${token}`);
       }
-      const currentUser = auth.currentUser;
-      if (currentUser) {
-        const idToken = await currentUser.getIdToken();
-        if (idToken) {
-          if (config.headers && typeof (config.headers as any).set === 'function') {
-            (config.headers as any).set('Authorization', `Bearer ${idToken}`);
-          }
-          config.headers.Authorization = `Bearer ${idToken}`;
-        }
-      }
-    } catch (error) {
-      console.warn('[ApiClient] Failed to acquire Firebase ID token:', error);
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
@@ -39,17 +34,31 @@ apiClient.interceptors.request.use(
 );
 
 /**
- * Response interceptor: silently refreshes expired Firebase ID token once on 401
+ * Response interceptor: silently refreshes expired JWT access token once on 401
  * without interrupting the user with session timeout popups.
  */
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error?.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && auth.currentUser) {
+    const originalRequest = error?.config as
+      | (InternalAxiosRequestConfig & { _retry?: boolean })
+      | undefined;
+    const reqUrl = originalRequest?.url || '';
+    const isAuthMutation =
+      reqUrl.includes('/auth/login') ||
+      reqUrl.includes('/auth/register') ||
+      reqUrl.includes('/auth/refresh');
+
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthMutation &&
+      getRefreshToken()
+    ) {
       originalRequest._retry = true;
       try {
-        const refreshedToken = await auth.currentUser.getIdToken(true);
+        const refreshedToken = await refreshSessionTokens();
         if (refreshedToken) {
           if (originalRequest.headers && typeof (originalRequest.headers as any).set === 'function') {
             (originalRequest.headers as any).set('Authorization', `Bearer ${refreshedToken}`);
@@ -59,7 +68,8 @@ apiClient.interceptors.response.use(
           return apiClient(originalRequest);
         }
       } catch (refreshError) {
-        console.warn('[ApiClient] Silent Firebase token refresh failed:', refreshError);
+        clearAuthTokens();
+        console.warn('[ApiClient] Silent JWT refresh failed:', refreshError);
       }
     }
     return Promise.reject(error);
@@ -67,20 +77,7 @@ apiClient.interceptors.response.use(
 );
 
 /**
- * Synchronizes Firebase authenticated user with backend PostgreSQL database
- */
-export async function syncUserWithBackend(userData?: {
-  fullName?: string;
-  role?: string;
-  avatarUrl?: string;
-  companyId?: string | null;
-}) {
-  const response = await apiClient.post('/auth/sync', userData || {});
-  return response.data;
-}
-
-/**
- * Fetches database profile for current user
+ * Fetches database profile for current authenticated JWT user
  */
 export async function fetchCurrentUserProfile() {
   const response = await apiClient.get('/auth/me');

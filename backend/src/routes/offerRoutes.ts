@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateFirebase, requireRole } from '../middleware/authMiddleware';
+import { authenticateJwt, requireRole } from '../middleware/authMiddleware';
 import { validateRequest } from '../middleware/validateRequest';
 import {
   createDraftOffer,
@@ -13,8 +13,8 @@ import {
 
 const router = Router();
 
-// Protect all /api/offers endpoints with Firebase authentication
-router.use(authenticateFirebase);
+// Protect all /api/offers endpoints with JWT authentication
+router.use(authenticateJwt);
 
 /**
  * GET /api/offers

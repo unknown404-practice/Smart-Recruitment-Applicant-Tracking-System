@@ -126,13 +126,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
         </div>
       </nav>
 
-      {/* Sidebar Footer / Emulator Status Info */}
+      {/* Sidebar Footer / Auth Status Info */}
       <div className="p-4 border-t border-slate-100 bg-slate-50/50">
         <div className="flex items-start gap-2.5">
           <div className="mt-0.5 w-2 h-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
           <div className="text-xs">
-            <p className="font-medium text-slate-700">Firebase Emulator</p>
-            <p className="text-slate-400 font-mono text-[11px]">localhost:9099</p>
+            <p className="font-medium text-slate-700">JWT Auth Active</p>
+            <p className="text-slate-400 font-mono text-[11px]">HS256 + scrypt</p>
           </div>
         </div>
         <div className="mt-3 flex items-center justify-between text-xs text-slate-500">

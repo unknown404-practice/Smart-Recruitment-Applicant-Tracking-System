@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateFirebase } from '../middleware/authMiddleware';
+import { authenticateJwt } from '../middleware/authMiddleware';
 import { validateRequest } from '../middleware/validateRequest';
 import {
   getOnboardingTasks,
@@ -9,8 +9,8 @@ import {
 
 const router = Router();
 
-// Protect all /api/onboarding routes with Firebase authentication
-router.use(authenticateFirebase);
+// Protect all /api/onboarding routes with JWT authentication
+router.use(authenticateJwt);
 
 /**
  * GET /api/onboarding/me

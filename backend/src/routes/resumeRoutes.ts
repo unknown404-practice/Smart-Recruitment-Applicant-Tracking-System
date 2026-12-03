@@ -2,20 +2,20 @@ import { Router, Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { query } from '../config/database';
-import { authenticateFirebase } from '../middleware/authMiddleware';
+import { authenticateJwt } from '../middleware/authMiddleware';
 import { getSafeStoragePath } from '../config/storage';
 
 const router = Router();
 
-// Protect all resume routes with Firebase authentication
-router.use(authenticateFirebase);
+// Protect all resume routes with JWT authentication
+router.use(authenticateJwt);
 
 /**
  * GET /api/resumes/:id/download
  * Ownership-verified private resume streaming endpoint.
  *
  * Security & Ownership Rules:
- * 1. Requires valid Firebase authentication session.
+ * 1. Requires valid JWT authentication session.
  * 2. ADMIN and HR roles have access to view/download any candidate's resume for recruitment evaluation.
  * 3. CANDIDATE role is strictly constrained by ownership: can only download their own resume (Anti-IDOR).
  * 4. Malformed IDs return 400 Bad Request.

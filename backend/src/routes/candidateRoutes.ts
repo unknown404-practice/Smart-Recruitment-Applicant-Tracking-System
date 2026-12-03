@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import path from 'path';
 import crypto from 'crypto';
-import { authenticateFirebase } from '../middleware/authMiddleware';
+import { authenticateJwt } from '../middleware/authMiddleware';
 import { storageConfig, ensureStorageDirectory } from '../config/storage';
 import {
   getMyProfile,
@@ -131,8 +131,8 @@ function handleResumeUpload(req: Request, res: Response, next: NextFunction): vo
   });
 }
 
-// Protect all /api/candidates endpoints with Firebase authentication and CANDIDATE role check
-router.use(authenticateFirebase);
+// Protect all /api/candidates endpoints with JWT authentication and CANDIDATE role check
+router.use(authenticateJwt);
 router.use(requireCandidateRole);
 
 /**

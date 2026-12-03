@@ -1,16 +1,3 @@
-jest.mock('./firebaseAdmin', () => ({
-  adminAuth: {
-    getUser: jest.fn(),
-    createUser: jest.fn(),
-    updateUser: jest.fn(),
-    setCustomUserClaims: jest.fn(),
-  },
-  firebaseAdminApp: { name: '[DEFAULT]' },
-  verifyFirebaseIdToken: jest.fn(),
-  setCustomClaims: jest.fn(),
-  isAuthEmulatorEnabled: jest.fn().mockReturnValue(true),
-}));
-
 jest.mock('./database', () => ({
   pool: {
     connect: jest.fn(),

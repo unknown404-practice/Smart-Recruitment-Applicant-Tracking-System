@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateFirebase, requireRole } from '../middleware/authMiddleware';
+import { authenticateJwt, requireRole } from '../middleware/authMiddleware';
 import {
   listAllUsers,
   updateUserRole,
@@ -12,8 +12,8 @@ import {
 
 const router = Router();
 
-// Enforce Firebase authentication and ADMIN role on all /api/admin routes
-router.use(authenticateFirebase);
+// Enforce JWT authentication and ADMIN role on all /api/admin routes
+router.use(authenticateJwt);
 router.use(requireRole(['ADMIN']));
 
 /**
@@ -30,13 +30,13 @@ router.post('/users/invite', inviteUser);
 
 /**
  * POST /api/admin/users/sync-claims
- * Synchronize all active user claims with Firebase Admin Auth
+ * Synchronize all active user claims with JWT Auth
  */
 router.post('/users/sync-claims', syncAllClaims);
 
 /**
  * PATCH /api/admin/users/:id/role
- * Update user role and synchronize Firebase custom claims
+ * Update user role and synchronize JWT role claims
  */
 router.patch('/users/:id/role', updateUserRole);
 

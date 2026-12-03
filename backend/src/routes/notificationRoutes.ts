@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateFirebase, requireRole } from '../middleware/authMiddleware';
+import { authenticateJwt, requireRole } from '../middleware/authMiddleware';
 import {
   getMyNotifications,
   markAsRead,
@@ -10,14 +10,14 @@ import {
 const router = Router();
 
 // In-app notifications for authenticated user
-router.get('/', authenticateFirebase, getMyNotifications);
-router.patch('/:id/read', authenticateFirebase, markAsRead);
-router.post('/read-all', authenticateFirebase, markAllAsRead);
+router.get('/', authenticateJwt, getMyNotifications);
+router.patch('/:id/read', authenticateJwt, markAsRead);
+router.post('/read-all', authenticateJwt, markAllAsRead);
 
 // Delivery telemetry logs for recruitment and administrative staff
 router.get(
   '/logs',
-  authenticateFirebase,
+  authenticateJwt,
   requireRole(['ADMIN', 'SUPER_ADMIN', 'HR', 'RECRUITER']),
   getDeliveryLogs
 );

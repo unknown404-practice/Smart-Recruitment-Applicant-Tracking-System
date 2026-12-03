@@ -14,7 +14,7 @@
 ## 1. Key Enterprise Features
 
 * **Atomic 6-Stage Hiring Pipeline:** Governed transitions (`Applied` &rarr; `Screening` &rarr; `Interview` &rarr; `Selected` &rarr; `Offered` &rarr; `Rejected`) with PostgreSQL row-level concurrency locking (`SELECT ... FOR UPDATE`) preventing state-machine desynchronization.
-* **Role-Based Access Control (RBAC):** Native multi-tenant isolation enforced via Firebase Authentication and JWT Custom Claims across three dedicated roles: `ADMIN`, `HR`, and `CANDIDATE`.
+* **Role-Based Access Control (RBAC):** Native multi-tenant isolation enforced via HS256 JWT Authentication and `scrypt` password hashing across three dedicated roles: `ADMIN`, `HR`, and `CANDIDATE`.
 * **Zero-Trust Resume Storage Engine:** Direct disk storage with cryptographic SHA-256 integrity hashing, UUID filename obfuscation, magic-byte MIME validation, and ownership-verified private download streams.
 * **Synchronized Interview Operations:** Multi-round panel scheduling with automated time collision detection, calendar synchronization, and structured scorecard rubric evaluation.
 * **Cryptographic Offer Lifecycle:** Dynamic HTML offer letter generation with compensation tokens, SHA-256 snapshot archival, and auditable digital candidate acceptance loops.
@@ -29,10 +29,10 @@
 | **Frontend** | React 18, Vite, TypeScript, Tailwind CSS, Lucide Icons, Axios (with automatic JWT injection) |
 | **Backend** | Node.js, Express, TypeScript, Zod schema validation, Helmet security headers, CORS protection |
 | **Database** | PostgreSQL 14+ (12 relational tables, foreign key cascades, row locks, automatic update triggers) |
-| **Identity & Auth** | Firebase Authentication & Firebase Local Auth Emulator (`localhost:9099`) with Custom Claims |
+| **Identity & Auth** | Native HS256 JWT (access + refresh rotation), `scrypt` password hashing, and DB `token_version` revocation |
 | **Object Storage** | Private filesystem storage with magic-byte verification, SHA-256 checksums, and 5 MB upload quotas |
 | **Testing** | Jest + Supertest (API unit and RBAC integration tests), Playwright (E2E browser journeys) |
-| **DevOps & CI/CD** | Docker, Docker Compose (`postgres` + `firebase-emulator`), GitHub Actions automated workflows |
+| **DevOps & CI/CD** | Docker, Docker Compose (`postgres`), GitHub Actions automated workflows |
 
 ---
 

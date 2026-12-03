@@ -1,12 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
-import { verifyFirebaseIdToken } from '../config/firebaseAdmin';
+import { verifyAccessToken } from '../services/jwtService';
 
 export interface AuthenticatedUser {
+  sub?: string;
   uid: string;
   email?: string;
   role: string;
   hasRoleClaim?: boolean;
   companyId?: string | null;
+  tokenVersion?: number;
   isActive?: boolean;
   [key: string]: unknown;
 }
@@ -20,19 +22,18 @@ declare global {
 }
 
 /**
- * Authentication Middleware:
- * Validates Firebase ID Token from Authorization header (Bearer <token>)
- * Case-insensitive scheme match per RFC 6750 (SEC-05)
+ * JWT Authentication Middleware:
+ * Validates signed HS256 JWT Access Token from Authorization header (Bearer <token>).
+ * Case-insensitive scheme match per RFC 6750 (SEC-05).
  * Guards against array headers and deactivated accounts (SEC-03).
  */
-export async function authenticateFirebase(
+export async function authenticateJwt(
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
     const rawHeader = req.headers.authorization;
-    // Guard against array headers
     const authHeader = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
 
     if (!authHeader) {
@@ -43,7 +44,6 @@ export async function authenticateFirebase(
       return;
     }
 
-    // Case-insensitive RFC 6750 Bearer token parsing
     const match = authHeader.match(/^Bearer\s+(\S+)/i);
     if (!match || !match[1]) {
       res.status(401).json({
@@ -54,7 +54,6 @@ export async function authenticateFirebase(
     }
 
     const token = match[1].trim();
-
     if (!token) {
       res.status(401).json({
         error: 'Unauthorized',
@@ -63,11 +62,11 @@ export async function authenticateFirebase(
       return;
     }
 
-    const decodedToken = await verifyFirebaseIdToken(token);
+    const decodedToken = await verifyAccessToken(token);
 
-    // Active user check (SEC-03)
-    const isUserActive = decodedToken.isActive ?? decodedToken.is_active ?? true;
-    if (isUserActive === false) {
+    const rawIsActive = decodedToken.isActive ?? decodedToken.is_active;
+    const isUserActive = rawIsActive === undefined ? true : Boolean(rawIsActive);
+    if (!isUserActive) {
       res.status(403).json({
         error: 'Forbidden',
         message: 'User account is deactivated',
@@ -77,11 +76,13 @@ export async function authenticateFirebase(
 
     req.user = {
       ...decodedToken,
+      sub: decodedToken.sub || decodedToken.uid,
       uid: decodedToken.uid,
       email: decodedToken.email,
       role: (decodedToken.role as string) || 'CANDIDATE',
       hasRoleClaim: typeof decodedToken.role === 'string' && decodedToken.role.trim().length > 0,
       companyId: (decodedToken.companyId as string) || (decodedToken.company_id as string) || null,
+      tokenVersion: decodedToken.tokenVersion ?? 0,
       isActive: isUserActive,
     };
 
@@ -89,18 +90,18 @@ export async function authenticateFirebase(
   } catch (error: any) {
     res.status(401).json({
       error: 'Unauthorized',
-      message: 'Invalid or expired Firebase ID token',
+      message: 'Invalid or expired JWT access token',
       details: process.env.NODE_ENV !== 'production' ? error.message : undefined,
     });
   }
 }
 
 /**
- * Optional Authentication Middleware:
+ * Optional JWT Authentication Middleware:
  * Inspects Authorization header if provided and populates req.user.
- * If header is absent or invalid, seamlessly allows request to proceed as anonymous guest.
+ * If absent or invalid, seamlessly allows request to proceed as anonymous guest.
  */
-export async function optionalAuthenticateFirebase(
+export async function optionalAuthenticateJwt(
   req: Request,
   _res: Response,
   next: NextFunction
@@ -123,21 +124,25 @@ export async function optionalAuthenticateFirebase(
       return next();
     }
 
-    const decodedToken = await verifyFirebaseIdToken(token);
-    const isUserActive = decodedToken.isActive ?? decodedToken.is_active ?? true;
+    const decodedToken = await verifyAccessToken(token);
+    const rawIsActive = decodedToken.isActive ?? decodedToken.is_active;
+    const isUserActive = rawIsActive === undefined ? true : Boolean(rawIsActive);
 
-    if (isUserActive !== false) {
+    if (isUserActive) {
       req.user = {
         ...decodedToken,
+        sub: decodedToken.sub || decodedToken.uid,
         uid: decodedToken.uid,
         email: decodedToken.email,
         role: (decodedToken.role as string) || 'CANDIDATE',
+        hasRoleClaim: typeof decodedToken.role === 'string' && decodedToken.role.trim().length > 0,
         companyId: (decodedToken.companyId as string) || null,
+        tokenVersion: decodedToken.tokenVersion ?? 0,
         isActive: isUserActive,
       };
     }
   } catch {
-    // If token verification fails, allow unauthenticated read to continue
+    // Allow unauthenticated guest requests cleanly
   }
   next();
 }
@@ -172,7 +177,6 @@ export function requireRole(allowedRoles: string[]) {
       return;
     }
 
-    // Active user check (SEC-03)
     if (req.user.isActive === false || (req.user as any).is_active === false) {
       res.status(403).json({
         error: 'Forbidden',
@@ -183,13 +187,11 @@ export function requireRole(allowedRoles: string[]) {
 
     const userRole = (req.user.role || 'CANDIDATE').toUpperCase();
 
-    // Check exact match first
     if (normalizedAllowed.includes(userRole)) {
       next();
       return;
     }
 
-    // Hierarchy check: allow higher privilege roles to access lower privilege endpoints
     const userLevel = ROLE_HIERARCHY[userRole] ?? 0;
     const minAllowedLevel = Math.min(
       ...normalizedAllowed.map((r) => ROLE_HIERARCHY[r] ?? Infinity)

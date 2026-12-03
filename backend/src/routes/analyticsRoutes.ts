@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { authenticateFirebase, requireRole } from '../middleware/authMiddleware';
+import { authenticateJwt, requireRole } from '../middleware/authMiddleware';
 import { AnalyticsController } from '../controllers/analyticsController';
 
 const router = Router();
 
-// Protect all /api/analytics endpoints with Firebase authentication
-router.use(authenticateFirebase);
+// Protect all /api/analytics endpoints with JWT authentication
+router.use(authenticateJwt);
 
 /**
  * GET /api/analytics/summary

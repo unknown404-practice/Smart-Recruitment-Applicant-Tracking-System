@@ -444,7 +444,7 @@ export const AdminPage: React.FC = () => {
     setIsSyncingClaims(true);
     try {
       const res = await apiClient.post('/auth/sync-claims');
-      const msg = res.data?.message || '✓ All user custom claims synchronized with Firebase Auth Emulator!';
+      const msg = res.data?.message || '✓ All user JWT session claims synchronized!';
       addToast(msg, 'success');
     } catch (err: any) {
       const msg = err.response?.data?.error?.message || err.message || 'Claims synchronization notice';
@@ -535,7 +535,7 @@ export const AdminPage: React.FC = () => {
             </h1>
             <p className="text-sm text-slate-500 max-w-2xl leading-relaxed">
               Centralized governance for user access roles, multi-tenant company settings, and system-wide
-              privilege enforcement across PostgreSQL and Firebase Auth Custom Claims.
+              privilege enforcement across PostgreSQL and signed JWT role claims.
             </p>
           </div>
 
@@ -1345,7 +1345,7 @@ export const AdminPage: React.FC = () => {
               <div>
                 <p className="font-semibold">Instant Policy Application</p>
                 <p className="text-amber-700 mt-0.5">
-                  Saving this modification immediately recalculates the user's Firebase Auth Custom Claim and updates PostgreSQL permissions in real-time.
+                  Saving this modification immediately rotates the user's JWT session version and updates PostgreSQL permissions in real-time.
                 </p>
               </div>
             </div>

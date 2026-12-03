@@ -1,107 +1,172 @@
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signInWithPopup,
-  GoogleAuthProvider,
-  sendPasswordResetEmail,
-  signOut,
-  updateProfile,
-  User,
-  UserCredential,
-} from 'firebase/auth';
-import { auth } from '../config/firebaseClient';
+import axios from 'axios';
 
-const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
-/**
- * Normalizes Firebase Auth error codes into human-readable messages.
- */
-export function formatAuthError(error: any): string {
-  const code = error.code || '';
-  switch (code) {
-    case 'auth/invalid-email':
-      return 'The email address format is invalid.';
-    case 'auth/user-disabled':
-      return 'This user account has been disabled.';
-    case 'auth/user-not-found':
-      return 'No account exists with this email address.';
-    case 'auth/wrong-password':
-    case 'auth/invalid-credential':
-      return 'Invalid email or password. Please try again.';
-    case 'auth/email-already-in-use':
-      return 'An account already exists with this email address.';
-    case 'auth/weak-password':
-      return 'The password is too weak. Please use at least 6 characters.';
-    case 'auth/popup-closed-by-user':
-      return 'Google sign-in popup was closed before finishing.';
-    default:
-      return error.message || 'Authentication error occurred. Please try again.';
+const ACCESS_TOKEN_KEY = 'smart_ats_access_token';
+const REFRESH_TOKEN_KEY = 'smart_ats_refresh_token';
+
+let inflightRefreshPromise: Promise<string> | null = null;
+
+export interface JwtAuthResponse {
+  success: boolean;
+  message?: string;
+  token?: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn?: number;
+  user: any;
+}
+
+export function getAccessToken(): string | null {
+  try {
+    return localStorage.getItem(ACCESS_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function getRefreshToken(): string | null {
+  try {
+    return localStorage.getItem(REFRESH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthTokens(accessToken: string, refreshToken?: string | null): void {
+  try {
+    localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+    if (refreshToken) {
+      localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    }
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+}
+
+export function clearAuthTokens(): void {
+  try {
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+  } catch {
+    // ignore
   }
 }
 
 /**
- * Sign in existing user with email and password.
+ * Extracts a clean, human-readable error message from Axios/API responses.
  */
-export async function loginWithEmail(email: string, pass: string): Promise<UserCredential> {
+export function formatAuthError(error: any): string {
+  const apiMsg =
+    error?.response?.data?.error?.message ||
+    error?.response?.data?.message ||
+    error?.message;
+  return apiMsg || 'Authentication error occurred. Please try again.';
+}
+
+/**
+ * Sign in existing user with email and password via /api/auth/login.
+ */
+export async function loginWithEmail(email: string, pass: string): Promise<JwtAuthResponse> {
   try {
-    return await signInWithEmailAndPassword(auth, email, pass);
+    const res = await axios.post<JwtAuthResponse>(`${API_BASE_URL}/auth/login`, {
+      email,
+      password: pass,
+    });
+    if (res.data?.accessToken) {
+      setAuthTokens(res.data.accessToken, res.data.refreshToken);
+    }
+    return res.data;
   } catch (error: any) {
     throw new Error(formatAuthError(error));
   }
 }
 
 /**
- * Register new user with email, password, and display name.
+ * Register a new user with name, email, password, and role via /api/auth/register.
  */
 export async function registerWithEmail(
   name: string,
   email: string,
-  pass: string
-): Promise<UserCredential> {
+  pass: string,
+  role?: string
+): Promise<JwtAuthResponse> {
   try {
-    const cred = await createUserWithEmailAndPassword(auth, email, pass);
-    if (cred.user && name) {
-      await updateProfile(cred.user, { displayName: name });
+    const res = await axios.post<JwtAuthResponse>(`${API_BASE_URL}/auth/register`, {
+      fullName: name,
+      email,
+      password: pass,
+      role: role || 'CANDIDATE',
+    });
+    if (res.data?.accessToken) {
+      setAuthTokens(res.data.accessToken, res.data.refreshToken);
     }
-    return cred;
+    return res.data;
   } catch (error: any) {
     throw new Error(formatAuthError(error));
   }
 }
 
 /**
- * Sign in or sign up via Google OAuth popup.
+ * Silently exchanges the stored refresh token for a fresh JWT access + refresh pair.
+ * Deduplicates concurrent refresh calls across parallel Axios requests.
  */
-export async function loginWithGoogle(): Promise<UserCredential> {
-  try {
-    return await signInWithPopup(auth, googleProvider);
-  } catch (error: any) {
-    throw new Error(formatAuthError(error));
+export async function refreshSessionTokens(): Promise<string> {
+  if (inflightRefreshPromise) {
+    return inflightRefreshPromise;
   }
+
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    clearAuthTokens();
+    throw new Error('No refresh token available');
+  }
+
+  inflightRefreshPromise = (async () => {
+    try {
+      const res = await axios.post<JwtAuthResponse>(`${API_BASE_URL}/auth/refresh`, {
+        refreshToken,
+      });
+      if (!res.data?.accessToken) {
+        throw new Error('Invalid refresh response');
+      }
+      setAuthTokens(res.data.accessToken, res.data.refreshToken);
+      return res.data.accessToken;
+    } catch (err) {
+      clearAuthTokens();
+      throw err;
+    } finally {
+      inflightRefreshPromise = null;
+    }
+  })();
+
+  return inflightRefreshPromise;
 }
 
 /**
- * Dispatches password reset email.
+ * Dispatches password reset request to /api/auth/forgot-password.
  */
 export async function resetPassword(email: string): Promise<void> {
   try {
-    await sendPasswordResetEmail(auth, email);
+    await axios.post(`${API_BASE_URL}/auth/forgot-password`, { email });
   } catch (error: any) {
     throw new Error(formatAuthError(error));
   }
 }
 
 /**
- * Signs out current user.
+ * Signs out current user, revokes refresh tokens on server, and clears local JWT storage.
  */
 export async function logoutUser(): Promise<void> {
-  await signOut(auth);
-}
-
-/**
- * Retrieves the currently authenticated Firebase user or null.
- */
-export function getCurrentUser(): User | null {
-  return auth.currentUser;
+  const token = getAccessToken();
+  clearAuthTokens();
+  try {
+    await axios.post(
+      `${API_BASE_URL}/auth/logout`,
+      {},
+      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
+    );
+  } catch {
+    // Local tokens are already cleared; ignore network errors during logout
+  }
 }

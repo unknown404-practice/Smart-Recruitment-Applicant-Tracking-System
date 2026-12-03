@@ -8,15 +8,12 @@ const mockClient = {
   release: mockClientRelease,
 };
 
-jest.mock('../config/firebaseAdmin', () => ({
-  verifyFirebaseIdToken: (...args: any[]) => mockVerifyFirebaseIdToken(...args),
-  setCustomClaims: jest.fn().mockResolvedValue(undefined),
-  isAuthEmulatorEnabled: jest.fn().mockReturnValue(true),
-  firebaseAdminApp: { name: '[DEFAULT]' },
-  adminAuth: {
-    getUser: jest.fn(),
-    revokeRefreshTokens: jest.fn().mockResolvedValue(undefined),
-  },
+jest.mock('../services/jwtService', () => ({
+  verifyAccessToken: (...args: any[]) => mockVerifyFirebaseIdToken(...args),
+  verifyRefreshToken: jest.fn(),
+  signAccessToken: jest.fn(),
+  signRefreshToken: jest.fn(),
+  signAuthTokens: jest.fn(),
 }));
 
 jest.mock('../config/database', () => ({

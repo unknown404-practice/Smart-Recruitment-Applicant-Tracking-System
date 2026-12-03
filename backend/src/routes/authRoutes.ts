@@ -1,37 +1,72 @@
 import { Router } from 'express';
-import { authenticateFirebase, requireRole } from '../middleware/authMiddleware';
-import { syncUser, getCurrentUser } from '../controllers/authController';
+import {
+  authenticateJwt,
+  optionalAuthenticateJwt,
+  requireRole,
+} from '../middleware/authMiddleware';
+import {
+  register,
+  login,
+  refresh,
+  logout,
+  forgotPassword,
+  getCurrentUser,
+} from '../controllers/authController';
 import { syncAllClaims } from '../controllers/adminController';
 
 const router = Router();
 
 /**
- * POST /api/auth/sync
- * Syncs user upon login or registration
+ * POST /api/auth/register
+ * Creates a new user account as CANDIDATE, HR, or ADMIN and issues JWT access/refresh tokens
  */
-router.post('/sync', authenticateFirebase, syncUser);
+router.post('/register', register);
+
+/**
+ * POST /api/auth/login
+ * Authenticates email/password credentials and issues JWT access/refresh tokens
+ */
+router.post('/login', login);
+
+/**
+ * POST /api/auth/refresh
+ * Refreshes an expired access token using a valid refresh JWT
+ */
+router.post('/refresh', refresh);
+
+/**
+ * POST /api/auth/logout
+ * Revokes refresh tokens for the authenticated session
+ */
+router.post('/logout', optionalAuthenticateJwt, logout);
+
+/**
+ * POST /api/auth/forgot-password
+ * Queues a password reset notification
+ */
+router.post('/forgot-password', forgotPassword);
 
 /**
  * POST /api/auth/sync-claims
- * Re-synchronize Firebase custom claims for authenticated user (or all users if Admin)
+ * Synchronizes active user session versions (Admin)
  */
-router.post('/sync-claims', authenticateFirebase, syncAllClaims);
+router.post('/sync-claims', authenticateJwt, syncAllClaims);
 
 /**
  * GET /api/auth/me
- * Gets profile of current authenticated user
+ * Retrieves profile of current authenticated user
  */
-router.get('/me', authenticateFirebase, getCurrentUser);
+router.get('/me', authenticateJwt, getCurrentUser);
 
 /**
  * GET /api/auth/verify-role
- * Route testing RBAC authorization
+ * Routes testing RBAC authorization
  */
-router.get('/verify-role/admin', authenticateFirebase, requireRole(['ADMIN']), (req, res) => {
+router.get('/verify-role/admin', authenticateJwt, requireRole(['ADMIN']), (req, res) => {
   res.json({ success: true, message: 'Welcome Admin', user: req.user });
 });
 
-router.get('/verify-role/hr', authenticateFirebase, requireRole(['ADMIN', 'HR']), (req, res) => {
+router.get('/verify-role/hr', authenticateJwt, requireRole(['ADMIN', 'HR']), (req, res) => {
   res.json({ success: true, message: 'Welcome HR/Recruiter', user: req.user });
 });
 
