@@ -116,6 +116,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 app.get('/', (_req: Request, res: Response) => {
   res.json({
     service: 'Smart Recruitment & Applicant Tracking System (ATS) API',
+    status: 'Frontend and backend are working successfully',
     version: '0.1.0',
     documentation: '/api/health',
   });
