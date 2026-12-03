@@ -1,209 +1,328 @@
-# Smart Recruitment & Applicant Tracking System (ATS)
+<div align="center">
+  <img src="docs/images/smart-employee-logo.jpg" alt="Smart Employee Application" width="320" />
 
-> An enterprise HR Tech / SaaS platform that centralizes the recruitment lifecycle: job posting, candidate self-service application, private resume parsing and streaming, row-locked multi-stage hiring pipeline, interview scheduling with conflict detection, evaluator scorecards, template offer issuance, and immutable audit telemetry.
+  <h1>Smart Employee Application — Enterprise Recruitment &amp; Applicant Tracking System</h1>
 
-[![Node.js](https://img.shields.io/badge/Node.js-18.x%20%7C%2020.x-green.svg)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.4-blue.svg)](https://www.typescriptlang.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14%2B-blue.svg)](https://www.postgresql.org/)
-[![React](https://img.shields.io/badge/React-18-cyan.svg)](https://react.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC.svg)](https://tailwindcss.com/)
-[![License: ISC](https://img.shields.io/badge/License-ISC-yellow.svg)](https://opensource.org/licenses/ISC)
+  <p>
+    <strong>An end-to-end, containerized HR Tech &amp; Applicant Tracking platform unifying Candidate Self-Service, HR Pipeline Operations, and Admin Governance with native HS256 JWT authentication and PostgreSQL row-level concurrency locking.</strong>
+  </p>
 
----
-
-## 1. Key Enterprise Features
-
-* **Atomic 6-Stage Hiring Pipeline:** Governed transitions (`Applied` &rarr; `Screening` &rarr; `Interview` &rarr; `Selected` &rarr; `Offered` &rarr; `Rejected`) with PostgreSQL row-level concurrency locking (`SELECT ... FOR UPDATE`) preventing state-machine desynchronization.
-* **Role-Based Access Control (RBAC):** Native multi-tenant isolation enforced via HS256 JWT Authentication and `scrypt` password hashing across three dedicated roles: `ADMIN`, `HR`, and `CANDIDATE`.
-* **Zero-Trust Resume Storage Engine:** Direct disk storage with cryptographic SHA-256 integrity hashing, UUID filename obfuscation, magic-byte MIME validation, and ownership-verified private download streams.
-* **Synchronized Interview Operations:** Multi-round panel scheduling with automated time collision detection, calendar synchronization, and structured scorecard rubric evaluation.
-* **Cryptographic Offer Lifecycle:** Dynamic HTML offer letter generation with compensation tokens, SHA-256 snapshot archival, and auditable digital candidate acceptance loops.
-* **Unified Audit Telemetry:** Real-time event bus capturing all stage transitions, administrative actions, and interview modifications with immutable database persistence.
+  <p>
+    <img src="https://img.shields.io/badge/Node.js-20.18_LTS-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 20" />
+    <img src="https://img.shields.io/badge/TypeScript-5.4-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.4" />
+    <img src="https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18" />
+    <img src="https://img.shields.io/badge/PostgreSQL-15.10-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 15" />
+    <img src="https://img.shields.io/badge/Docker-Compose_Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Ready" />
+    <img src="https://img.shields.io/badge/Auth-HS256_JWT_+_scrypt-6366F1?style=for-the-badge&logo=jsonwebtokens&logoColor=white" alt="JWT Auth" />
+    <img src="https://img.shields.io/badge/License-ISC-F59E0B?style=for-the-badge" alt="ISC License" />
+  </p>
+</div>
 
 ---
 
-## 2. Technology Stack
+## Table of Contents
 
-| Layer | Technologies |
-| :--- | :--- |
-| **Frontend** | React 18, Vite, TypeScript, Tailwind CSS, Lucide Icons, Axios (with automatic JWT injection) |
-| **Backend** | Node.js, Express, TypeScript, Zod schema validation, Helmet security headers, CORS protection |
-| **Database** | PostgreSQL 14+ (12 relational tables, foreign key cascades, row locks, automatic update triggers) |
-| **Identity & Auth** | Native HS256 JWT (access + refresh rotation), `scrypt` password hashing, and DB `token_version` revocation |
-| **Object Storage** | Private filesystem storage with magic-byte verification, SHA-256 checksums, and 5 MB upload quotas |
-| **Testing** | Jest + Supertest (API unit and RBAC integration tests), Playwright (E2E browser journeys) |
-| **DevOps & CI/CD** | Docker, Docker Compose (`postgres`), GitHub Actions automated workflows |
-
----
-
-## 3. Project Architecture & 5-Member Team Structure
-
-This platform is structured around a **25-Floor Execution Model**, optimized for a collaborative **5-member engineering team** where each member maintains an isolated branch and contributes verified, tested deliverables:
-
-| Role | Responsibility Domain | Branch | Daily Block | Total Commits |
-| :--- | :--- | :--- | :--- | :--- |
-| **Leader & DevOps Engineer** | Monorepo governance, Docker Compose, CI gates, test harnesses, release gating | `devops` / `main` | **Block D** (Floor Seal) | 25 Commits |
-| **Cloud Engineer** | Firebase Auth & Emulator (port 9099), Custom Claims, DB parameters, private storage, SMTP config | `cloud` | **Block A** (Contract Lead) | 25 Commits |
-| **Backend Developer** | 12-table PostgreSQL DDL, Express TypeScript APIs, JWT/RBAC middleware, stage machine, analytics | `backend` | **Block B** (API Logic) | 25 Commits |
-| **Frontend Developer 1** | Responsive layouts, UI design tokens, navigation, dashboard screens, forms, and modals | `frontend-1` | **Block C1** (UI / Views) | 25 Commits |
-| **Frontend Developer 2** | State management, Firebase Web SDK, Axios interceptors, API hooks, client-side validation | `frontend-2` | **Block C2** (State & Auth) | 25 Commits |
-
-### Active Branches
-1. `main`: The stable, integrated production branch.
-2. `devops`: DevOps and container infrastructure.
-3. `cloud`: Cloud infrastructure, authentication emulators, and storage services.
-4. `backend`: REST API routes, controllers, middleware, and database services.
-5. `frontend-1`: Primary UI components, view templates, and layout styling.
-6. `frontend-2`: State management, authentication hooks, and API integration.
-7. `frontend`: Consolidated frontend integration branch.
+1. [Overview](#1-overview)
+2. [Platform Consoles](#2-platform-consoles)
+3. [System Architecture & Diagrams](#3-system-architecture--diagrams)
+4. [Key Enterprise Capabilities](#4-key-enterprise-capabilities)
+5. [Repository Structure](#5-repository-structure)
+6. [Requirements](#6-requirements)
+7. [Single Master Commands (One-Step Launch)](#7-single-master-commands-one-step-launch)
+8. [Complete Installation & Manual Setup](#8-complete-installation--manual-setup)
+9. [Default Credentials & Role Access](#9-default-credentials--role-access)
+10. [Verification & Test Suite](#10-verification--test-suite)
 
 ---
 
-## 4. Repository Structure
+## 1. Overview
 
-```text
-.
-├── .github/workflows/          # GitHub Actions CI pipelines (lint, test, build, release)
-├── backend/                    # Express + TypeScript REST API server
-│   ├── src/
-│   │   ├── config/             # DB pool, Firebase Admin, storage configuration
-│   │   ├── controllers/        # Route controllers (Auth, Jobs, Applications, etc.)
-│   │   ├── middleware/         # RBAC, JWT validation, error handling, file upload
-│   │   ├── routes/             # Express API route declarations
-│   │   └── services/           # Business logic, state machine, offer generation
-│   └── tests/                  # Jest unit & integration test suites
-├── frontend/                   # React + Vite + TypeScript Single Page Application
-│   └── src/
-│       ├── components/         # Reusable design primitives, layout, modals, navigation
-│       ├── context/            # AuthContext, ToastContext, global state
-│       ├── hooks/              # Custom React hooks (useAuth, useApplications, etc.)
-│       ├── pages/              # Role-specific views (Candidate, HR, Admin, Public)
-│       └── services/           # Axios API client services
-├── database/
-│   ├── migrations/             # 15 incremental PostgreSQL DDL migration scripts
-│   └── seed/                   # Synthetic enterprise demo dataset and seed runner
-├── docs/                       # Architectural specifications and daily checklists
-├── scripts/                    # Automation scripts (Git branch sync, DB migrations)
-├── uploads/                    # Private resume storage root (git-ignored)
-├── .env.example                # Zero-secret environment template
-├── .gitignore                  # Monorepo git exclusion rules
-└── README.md                   # Repository documentation
+**Smart Employee** is a full-stack Recruitment & Applicant Tracking System (ATS) engineered for multi-tenant corporate hiring. Every person can register or sign in seamlessly as a **Candidate**, **HR / Recruiter**, or **Admin** using native **HS256 JWT + `scrypt`** authentication—with zero third-party auth vendor lock-in.
+
+The platform synchronizes three dedicated workspaces in real time against a single PostgreSQL source of truth:
+
+* **Candidate Portal:** Self-service profile management, validated PDF/DOCX resume uploads (5 MB quota, magic-byte inspection, SHA-256 checksums), one-click job applications, live interview tracking, and digital offer acceptance with automated onboarding checklists.
+* **HR Console:** Job requisition publishing, interactive 6-stage Kanban pipeline with `SELECT ... FOR UPDATE` row-level locking, multi-filter candidate search, conflict-aware interview scheduling, structured evaluator scorecards, HTML offer generation, and funnel analytics.
+* **Admin Console:** Organization and multi-tenant workspace governance, RBAC role management with instant `token_version` session revocation, user activation/deactivation, notification telemetry, and an immutable unified system activity feed.
+
+---
+
+## 2. Platform Consoles
+
+### Admin Console
+Centralized RBAC governance, user lifecycle management, workspace configuration, and live multi-tenant activity telemetry.
+
+<p align="center">
+  <img src="docs/images/admin-console.jpg" alt="Admin Console" width="100%" />
+</p>
+
+### HR Console
+Interactive 6-stage Kanban recruitment board with real-time search, candidate dossiers, atomic stage transitions, and interview/offer workflows.
+
+<p align="center">
+  <img src="docs/images/hr-console.jpg" alt="HR Console" width="100%" />
+</p>
+
+### Candidate Portal
+Unified applicant hub for verified resume management, application stage tracking, interview schedules, and digital offer responses.
+
+<p align="center">
+  <img src="docs/images/candidate-portal.png" alt="Candidate Portal" width="100%" />
+</p>
+
+---
+
+## 3. System Architecture & Diagrams
+
+### Container & Request Architecture
+
+```mermaid
+flowchart LR
+    Browser["User Browser<br/>(Admin / HR / Candidate)"] -->|"HTTP :5173"| Nginx["Frontend Container<br/>Nginx 1.27 + React 18 SPA"]
+    Nginx -->|"Static Assets / SPA Routes"| Browser
+    Nginx -->|"Reverse Proxy /api/*"| Backend["Backend Container<br/>Express + TypeScript :5000"]
+    Backend -->|"HS256 JWT + scrypt Auth<br/>RBAC & Zod Validation"| Backend
+    Backend -->|"SQL Pool & Row Locks<br/>SELECT ... FOR UPDATE"| Postgres[("PostgreSQL 15.10<br/>smart_ats_db :5432")]
+    Backend -->|"Private Magic-Byte Verified<br/>PDF / DOCX Streams"| Uploads[("Docker Volume<br/>uploads_data")]
+```
+
+### Atomic 6-Stage Hiring State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> APPLIED : Candidate Submits Application
+    APPLIED --> SCREENING : HR Review (Row-Locked)
+    SCREENING --> INTERVIEW : Schedule Panel / Technical Loop
+    INTERVIEW --> SELECTED : Scorecard Evaluation Passed
+    SELECTED --> OFFERED : Issue Cryptographic Offer Snapshot
+    OFFERED --> HIRED : Candidate Accepts Offer + Auto-Spawn Onboarding
+
+    APPLIED --> REJECTED : HR Rejects (Reason Required)
+    SCREENING --> REJECTED : HR Rejects (Reason Required)
+    INTERVIEW --> REJECTED : HR Rejects (Reason Required)
+    SELECTED --> REJECTED : HR Rejects (Reason Required)
+    OFFERED --> REJECTED : Candidate Declines / Offer Withdrawn
+    HIRED --> [*]
+    REJECTED --> [*]
+```
+
+### Native JWT Authentication & Silent Refresh Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Candidate / HR / Admin
+    participant SPA as React Frontend (Axios)
+    participant API as Express Backend (/api/auth)
+    participant DB as PostgreSQL (users)
+
+    User->>SPA: Register or Sign In (email, password, role)
+    SPA->>API: POST /api/auth/login or /register
+    API->>DB: Verify scrypt hash & is_active (SEC-03)
+    DB-->>API: User Record + token_version + company_id
+    API-->>SPA: accessToken (HS256, 1h) + refreshToken (7d)
+    SPA->>API: Protected API Call (Authorization: Bearer <accessToken>)
+    alt Access Token Expired (401)
+        SPA->>API: POST /api/auth/refresh { refreshToken }
+        API->>DB: Validate token_version & is_active
+        DB-->>API: Active User
+        API-->>SPA: Fresh accessToken + refreshToken
+        SPA->>API: Replay Original Request Seamlessly
+    end
 ```
 
 ---
 
-## 5. Quick Start & Local Setup
+## 4. Key Enterprise Capabilities
 
-### Prerequisites
-* **Node.js** >= 18.x
-* **npm** >= 9.x
-* **PostgreSQL** >= 14 (running on `localhost:5432`)
-* **Git** >= 2.40
+| Domain | Implementation Highlights |
+| :--- | :--- |
+| **Authentication & RBAC** | Zero-dependency HS256 JWT (`access` + `refresh` token type separation), `crypto.scrypt` salted password hashing with `timingSafeEqual`, database `token_version` revocation, and 3-tier role hierarchy (`ADMIN` &gt; `HR` &gt; `CANDIDATE`). |
+| **Pipeline Engine** | PostgreSQL row-level locking (`SELECT ... FOR UPDATE`) across 6 controlled stages with mandatory justification audit logs preventing concurrent race conditions. |
+| **Resume Security** | Direct filesystem storage outside web root, UUID filename obfuscation, PDF/DOCX magic-byte & ZIP-bomb validation, SHA-256 integrity hashing, and strict IDOR-protected download streams. |
+| **Interview Operations** | Multi-interviewer scheduling, automated time-slot conflict detection, reschedule audit history, and structured rubric scorecards. |
+| **Offer & Onboarding** | Parameterized HTML offer templates, immutable SHA-256 offer snapshots, atomic candidate acceptance, and automatic onboarding task generation. |
+| **Analytics & Telemetry** | Zero-division funnel conversion queries, time-to-hire metrics, and a real-time unified corporate activity feed. |
+
+---
+
+## 5. Repository Structure
+
+```text
+Smart-Recruitment-Applicant-Tracking-System/
+├── backend/
+│   ├── src/
+│   │   ├── config/              # PostgreSQL pool, storage limits, email & offer templates
+│   │   ├── controllers/         # Auth, Admin, Jobs, Candidates, Applications, Interviews, Offers, Analytics
+│   │   ├── middleware/          # JWT auth, RBAC guards, Zod validator, rate limiter, cache & error handlers
+│   │   ├── routes/              # REST endpoints + 22+ Jest/Supertest integration & security suites
+│   │   ├── services/            # jwtService, passwordService, stageMachine, resumeStorage, analytics, claimsSync
+│   │   ├── app.ts               # Express app, Helmet, multi-origin CORS, rate limits
+│   │   └── server.ts            # HTTP server entrypoint & graceful shutdown
+│   ├── Dockerfile               # Multi-stage Node 20.18.1 Alpine production image
+│   ├── docker-entrypoint.js     # DB readiness wait, auto-migrations & idempotent demo user seeding
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── assets/              # Brand logos and icons
+│   │   ├── components/          # UI primitives, layout, pipeline Kanban, interview/offer modals, analytics charts
+│   │   ├── constants/           # Route constants
+│   │   ├── context/             # AuthContext (JWT hydration) & ToastContext
+│   │   ├── hooks/               # Data hooks (useJobs, usePipeline, useInterviews, useOffers, useAdminUsers, etc.)
+│   │   ├── pages/               # Home, Jobs, Login, Register, Candidate Portal, HR Workspace, Admin Console
+│   │   └── services/            # apiClient (silent refresh interceptor), authService, onboardingService
+│   ├── Dockerfile               # Multi-stage Node 20.18.1 -> Nginx 1.27.3 Alpine image
+│   ├── nginx.conf               # SPA routing + /api/ reverse proxy to backend:5000
+│   └── package.json
+├── database/
+│   ├── migrations/              # Ordered SQL DDL migrations (001 through 015_jwt_authentication.sql)
+│   └── seed/                    # TypeScript seed script (seed.ts) for company, jobs, & demo accounts
+├── docs/
+│   └── images/                  # README showcase assets (logo, admin, hr, candidate consoles)
+├── scripts/                     # Migration runner, secret scanner (scan-secrets.ts), branch automation
+├── docker-compose.yml           # Full 3-container orchestration (postgres, backend, frontend)
+└── README.md
+```
+
+---
+
+## 6. Requirements
+
+### For Containerized Launch (Recommended)
+* **Docker Desktop** (Windows / macOS) or **Docker Engine + Docker Compose v2** (Linux)
+* Free local ports: `5173` (Frontend), `5000` (Backend API), `5432` (PostgreSQL)
+
+### For Local Development (Without Backend/Frontend Containers)
+* **Node.js** `20.x` (LTS) and **npm** `10.x`
+* **Docker** (for PostgreSQL 15) or a local **PostgreSQL 14+** instance
+
+---
+
+## 7. Single Master Commands (One-Step Launch)
+
+### Option A — Launch Everything Strictly in Docker (Recommended)
+Builds and starts **PostgreSQL**, **Backend API**, and **Nginx Frontend** together with automatic database migrations and demo seeding:
+
+```bash
+docker compose up -d --build
+```
+
+Open **`http://localhost:5173`** in your browser.
+
+---
+
+### Option B — Single-Terminal Hybrid Launch on Localhost (Docker DB + Local Backend + Local Frontend)
+
+Choose the single command matching your terminal:
+
+* **Windows Command Prompt (`cmd.exe`):**
+
+```bat
+docker compose stop backend frontend && docker compose up -d postgres && start "ATS Backend" cmd /k "npm --prefix backend run dev" && npm --prefix frontend run dev
+```
+
+* **Windows PowerShell:**
+
+```powershell
+docker compose stop backend frontend; docker compose up -d postgres; Start-Process powershell -ArgumentList '-NoExit', '-Command', 'npm --prefix backend run dev'; npm --prefix frontend run dev
+```
+
+* **macOS / Linux (`bash` / `zsh`):**
+
+```bash
+docker compose stop backend frontend && docker compose up -d postgres && (npm --prefix backend run dev &) && npm --prefix frontend run dev
+```
+
+| Service | Localhost URL |
+| :--- | :--- |
+| **Frontend Application** | `http://localhost:5173` |
+| **Backend REST API & Health** | `http://localhost:5000/api/health` |
+| **PostgreSQL Database** | `localhost:5432` |
+
+---
+
+## 8. Complete Installation & Manual Setup
+
+If you want to configure and run each tier manually from scratch:
 
 ### 1. Clone the Repository
+
 ```bash
-git clone https://github.com/<YOUR_ORGANIZATION_OR_USER>/<REPO_NAME>.git
-cd smart-recruitment-applicant-tracking-system
+git clone https://github.com/unknown404-practice/Smart-Recruitment-Applicant-Tracking-System.git
+cd Smart-Recruitment-Applicant-Tracking-System
 ```
 
 ### 2. Configure Environment Variables
-Copy `.env.example` to create your local `.env`:
+
+Copy the example environment files for root, backend, and frontend:
+
 ```bash
 cp .env.example .env
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
-Ensure your database credentials in `.env` match your local PostgreSQL instance:
-```env
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=your_postgres_password
-DB_NAME=ats_db
-PORT=5000
-VITE_API_URL=http://localhost:5000/api
-```
+
+> **Note:** In `backend/.env`, set strong random values for `JWT_SECRET` and `JWT_REFRESH_SECRET` in production. For local/open-source testing, `ALLOW_PUBLIC_ADMIN_REGISTRATION=true` lets any user register directly as `CANDIDATE`, `HR`, or `ADMIN`.
 
 ### 3. Install Dependencies
-Install dependencies for both backend and frontend workspaces:
-```bash
-# Install backend dependencies
-npm --prefix backend install
 
-# Install frontend dependencies
-npm --prefix frontend install
+```bash
+npm --prefix backend ci
+npm --prefix frontend ci
 ```
 
-### 4. Initialize Database & Seed Demo Accounts
-Run the migration and synthetic seed runner to populate the database with sample requisitions, applicants, and staff accounts:
+### 4. Start PostgreSQL, Apply Migrations & Seed Demo Data
+
 ```bash
+docker compose up -d postgres
+node ./backend/node_modules/ts-node/dist/bin.js --project backend/tsconfig.json scripts/migrate.ts
 npm --prefix backend run seed
 ```
 
-### 5. Launch the Development Stack
-Run the backend and frontend servers in separate terminal sessions:
+### 5. Start Backend & Frontend
 
 ```bash
-# Terminal 1: Start Backend API (runs on http://localhost:5000)
 npm --prefix backend run dev
-
-# Terminal 2: Start Frontend Application (runs on http://localhost:5173)
 npm --prefix frontend run dev
 ```
 
-Visit [http://localhost:5173](http://localhost:5173) in your browser.
-
 ---
 
-## 6. Pre-Configured Demo Accounts
+## 9. Default Credentials & Role Access
 
-For seamless local evaluation, the seed script provisions three pre-configured accounts:
+Any user can register with any email address on `/register` and choose **Candidate**, **HR / Recruiter**, or **Admin**, or use the seeded accounts below (also available via the **Demo Quick** buttons on `/login`):
 
-| Role | Email | Password | Access Domain |
+| Role | Email | Password | Primary Workspace |
 | :--- | :--- | :--- | :--- |
-| **System Administrator** | `admin@ats.local` | `AdminPassword123!` | `/admin` (User management, company settings, system audit telemetry) |
-| **HR / Recruiter** | `hr@ats.local` | `HrPassword123!` | `/hr` (Requisitions, Kanban pipeline, interview schedules, offers, analytics) |
-| **Candidate** | `candidate@ats.local` | `CandidatePassword123!` | `/candidate` (Self-service profile, resume upload, live application tracking) |
+| **Admin** | `admin@ats.local` | `AdminPassword123!` | `/admin` (RBAC, Users, Company, Activity Feed) |
+| **HR / Recruiter** | `hr@ats.local` | `HrPassword123!` | `/hr/pipeline` (Jobs, Kanban, Interviews, Offers, Analytics) |
+| **Candidate** | `candidate@ats.local` | `CandidatePassword123!` | `/candidate` (Resume, Applications, Interviews, Offers) |
 
 ---
 
-## 7. Verification & Automated Testing
+## 10. Verification & Test Suite
 
-The repository includes a comprehensive automated test suite spanning unit, RBAC integration, and build validation:
+Run the full automated verification suite locally:
 
 ```bash
-# Run all backend unit & integration test suites (548 tests / 48 suites)
+# Backend TypeScript compilation check
+npm --prefix backend run build
+
+# Backend Jest + Supertest suite (48 suites, 543 tests)
 npm --prefix backend test
 
-# Run frontend TypeScript type checking and production build
+# Frontend TypeScript & Vite production build
 npm --prefix frontend run build
 
-# Run monorepo full verification suite
-npm test
+# Automated repository secret & credential scan
+node ./backend/node_modules/ts-node/dist/bin.js --project backend/tsconfig.json scripts/scan-secrets.ts
+
+# Check Docker container health status
+docker compose ps
 ```
 
 ---
 
-## 8. Synchronizing Branches Across the Team
-
-To initialize or synchronize all 7 team branches to your remote repository, use the included automation script:
-
-```powershell
-.\scripts\setup-git-branches.ps1 -RemoteUrl "https://github.com/<YOUR_ORGANIZATION_OR_USER>/<REPO_NAME>.git"
-```
-
----
-
-## 9. Architecture & Documentation Guides
-
-* [Team Workflow & Branching Strategy](docs/TEAM_WORKFLOW_AND_BRANCHING.md)
-* [25-Day Engineering Checklist](docs/DAILY_COMMIT_CHECKLIST_25_DAYS.md)
-* [API Specification & Endpoints](docs/api-spec.md)
-* [Candidate Pipeline Stage Transitions](docs/status-transitions.md)
-* [Private Resume Storage Architecture](docs/storage-architecture.md)
-* [Database Configuration & Pooling](docs/database-config.md)
-* [Caching & CORS Policy](docs/caching-and-cors-policy.md)
-
----
-
-## 10. License
-
-This project is licensed under the [ISC License](LICENSE).
+<div align="center">
+  Built with Express, TypeScript, PostgreSQL, React, Vite, and Docker. Licensed under the ISC License.
+</div>
