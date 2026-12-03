@@ -272,7 +272,7 @@ export async function scheduleInterview(req: Request, res: Response): Promise<vo
       SELECT id, title, scheduled_start, scheduled_end, status
       FROM interview_events
       WHERE interviewer_id = $1
-        AND status != 'CANCELLED'
+        AND status IN ('SCHEDULED', 'RESCHEDULED')
         AND scheduled_start < $3
         AND scheduled_end > $2
       LIMIT 1;
@@ -333,9 +333,22 @@ export async function scheduleInterview(req: Request, res: Response): Promise<vo
     ]);
     const interview = insertRes.rows[0];
 
-    // 4. Automatic Stage Transition to INTERVIEW (if currently APPLIED or SCREENING)
+    // 4. Enforce pipeline state machine: only SCREENING -> INTERVIEW (never skip APPLIED -> INTERVIEW)
+    if (appRow.current_stage === 'APPLIED') {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      res.status(400).json({
+        success: false,
+        error: {
+          message: 'Application must move to SCREENING before scheduling an interview',
+          statusCode: 400,
+        },
+      });
+      return;
+    }
+
     let stageUpdated = false;
-    if (appRow.current_stage === 'APPLIED' || appRow.current_stage === 'SCREENING') {
+    if (appRow.current_stage === 'SCREENING') {
       const prevStage = appRow.current_stage;
       await client.query(
         'UPDATE applications SET current_stage = $1, updated_at = NOW() WHERE id = $2;',
@@ -554,7 +567,8 @@ export async function listInterviews(req: Request, res: Response): Promise<void>
         j.department AS job_department,
         j.location AS job_location,
         j.company_id,
-        c.name AS company_name
+        c.name AS company_name,
+        (SELECT COUNT(*)::int FROM interview_scorecards sc WHERE sc.interview_id = i.id) AS scorecard_count
       FROM interview_events i
       JOIN applications a ON i.application_id = a.id
       JOIN jobs j ON a.job_id = j.id
@@ -579,6 +593,7 @@ export async function listInterviews(req: Request, res: Response): Promise<void>
       locationOrLink: row.location_or_link,
       status: row.status,
       rescheduleCount: row.reschedule_count,
+      scorecardCount: Number(row.scorecard_count ?? 0),
       createdBy: row.created_by,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -864,8 +879,32 @@ export async function updateInterview(req: Request, res: Response): Promise<void
       newStatus = 'RESCHEDULED';
       rescheduleIncrement = 1;
 
-      if (rawStart) newStart = new Date(rawStart).toISOString();
-      if (rawEnd) newEnd = new Date(rawEnd).toISOString();
+      if (rawStart) {
+        const parsedStart = new Date(rawStart);
+        if (isNaN(parsedStart.getTime())) {
+          await client.query('ROLLBACK');
+          inTransaction = false;
+          res.status(400).json({
+            success: false,
+            error: { message: 'Invalid scheduled_start timestamp', statusCode: 400 },
+          });
+          return;
+        }
+        newStart = parsedStart.toISOString();
+      }
+      if (rawEnd) {
+        const parsedEnd = new Date(rawEnd);
+        if (isNaN(parsedEnd.getTime())) {
+          await client.query('ROLLBACK');
+          inTransaction = false;
+          res.status(400).json({
+            success: false,
+            error: { message: 'Invalid scheduled_end timestamp', statusCode: 400 },
+          });
+          return;
+        }
+        newEnd = parsedEnd.toISOString();
+      }
       if (rawInterviewer) newInterviewerId = rawInterviewer;
 
       if (new Date(newEnd).getTime() <= new Date(newStart).getTime()) {

@@ -89,26 +89,38 @@ router.get('/:id/download', async (req: Request, res: Response): Promise<void> =
     } else if (isSuperAdmin) {
       // Global superadmin access allowed
     } else if (role === 'ADMIN') {
-      const adminCompanyId = currentUser.companyId;
-      if (adminCompanyId) {
-        const appMatchSql = `
-          SELECT 1 FROM applications a
-          JOIN jobs j ON a.job_id = j.id
-          WHERE j.company_id = $1
-            AND (a.resume_id = $2 OR a.candidate_id = $3)
-          LIMIT 1;
-        `;
-        const appMatchRes = await query(appMatchSql, [adminCompanyId, resumeId, resume.candidate_id]);
-        if (appMatchRes.rows.length === 0) {
-          res.status(403).json({
-            success: false,
-            error: {
-              message: 'Forbidden: You do not have permission to access resumes outside your organization applications',
-              statusCode: 403,
-            },
-          });
-          return;
-        }
+      let adminCompanyId = currentUser.companyId;
+      if (!adminCompanyId && currentUser.uid) {
+        const adminRes = await query('SELECT company_id FROM users WHERE firebase_uid = $1 LIMIT 1;', [currentUser.uid]);
+        adminCompanyId = adminRes.rows[0]?.company_id || null;
+      }
+      if (!adminCompanyId) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'Forbidden: Admin user has no assigned organization',
+            statusCode: 403,
+          },
+        });
+        return;
+      }
+      const appMatchSql = `
+        SELECT 1 FROM applications a
+        JOIN jobs j ON a.job_id = j.id
+        WHERE j.company_id = $1
+          AND (a.resume_id = $2 OR a.candidate_id = $3)
+        LIMIT 1;
+      `;
+      const appMatchRes = await query(appMatchSql, [adminCompanyId, resumeId, resume.candidate_id]);
+      if (appMatchRes.rows.length === 0) {
+        res.status(403).json({
+          success: false,
+          error: {
+            message: 'Forbidden: You do not have permission to access resumes outside your organization applications',
+            statusCode: 403,
+          },
+        });
+        return;
       }
     } else if (isStaff) {
       let staffCompanyId = currentUser.companyId;

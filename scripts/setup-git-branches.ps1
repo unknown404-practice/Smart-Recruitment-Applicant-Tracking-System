@@ -8,7 +8,8 @@
 #>
 
 param (
-    [string]$RemoteUrl = ""
+    [string]$RemoteUrl = "",
+    [switch]$Force
 )
 
 Write-Host "============================================================" -ForegroundColor Cyan
@@ -40,8 +41,18 @@ $branches = @("devops", "frontend", "backend", "cloud")
 Write-Host "[3/5] Setting up the 4 role branches from 'main'..." -ForegroundColor Yellow
 
 foreach ($branch in $branches) {
-    git branch -f $branch main
-    Write-Host "  -> Branch '$branch' synchronized with 'main'." -ForegroundColor Green
+    if ($Force) {
+        git branch -f $branch main
+        Write-Host "  -> Branch '$branch' force-synchronized with 'main'." -ForegroundColor Green
+    } else {
+        $exists = git show-ref --verify --quiet "refs/heads/$branch"
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "  -> Branch '$branch' already exists (pass -Force to reset)." -ForegroundColor Gray
+        } else {
+            git branch $branch main
+            Write-Host "  -> Branch '$branch' created from 'main'." -ForegroundColor Green
+        }
+    }
 }
 
 # Switch back to main

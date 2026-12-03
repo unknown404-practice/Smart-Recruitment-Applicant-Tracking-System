@@ -44,5 +44,6 @@ export interface InterviewEvent {
   interviewerAvatar?: string;
   notes?: string;
   scorecard?: EvaluatorScorecard;
+  scorecardCount?: number;
   createdAt?: string;
 }

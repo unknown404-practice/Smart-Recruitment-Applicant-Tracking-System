@@ -310,7 +310,7 @@ const handleResumeDownload = async () => {
       resumeId: raw.resumeId || raw.resume_id,
       resumeFileName: raw.resumeFileName || raw.resume_file_name,
       resumeFileSize: raw.resumeFileSize || raw.resume_file_size,
-      atsScore: raw.atsScore || 95,
+      atsScore: raw.atsScore ?? 0,
       coverNotes: raw.coverNotes || raw.coverLetter || raw.cover_letter,
     };
   };
@@ -327,23 +327,32 @@ const handleResumeDownload = async () => {
       .get('/jobs', { params: { status: 'PUBLISHED', limit: 6 } })
       .then((res) => {
         if (!cancelled && Array.isArray(res.data?.jobs)) {
-          const mappedJobs = res.data.jobs.map((j: any) => ({
-            id: j.id,
-            title: j.title,
-            company: j.company_name || 'Hiring Company',
-            location: j.location || 'Remote',
-            department: j.department || 'Engineering',
-            employmentType: j.employment_type || 'Full-time',
-            salaryMin: j.salary_min,
-            salaryMax: j.salary_max,
-            salary:
-              j.salary_min != null && j.salary_max != null
-                ? `$${Math.round(j.salary_min / 1000)}k - $${Math.round(j.salary_max / 1000)}k`
-                : 'Competitive',
-            matchScore: 95,
-            tags: [j.department || 'Engineering', j.employment_type || 'Full-time', j.location || 'Remote'],
-            posted: j.published_at ? new Date(j.published_at).toLocaleDateString() : 'Active',
-          }));
+          const mappedJobs = res.data.jobs.map((j: any) => {
+            const haystack = `${j.title || ''} ${j.department || ''} ${j.description || ''}`.toLowerCase();
+            const candidateSkills = profileData.skills || [];
+            const matchedCount = candidateSkills.filter((s) => haystack.includes(s.toLowerCase())).length;
+            const matchScore =
+              candidateSkills.length > 0
+                ? Math.min(98, Math.max(40, Math.round((matchedCount / Math.min(candidateSkills.length, 4)) * 100)))
+                : 65;
+            return {
+              id: j.id,
+              title: j.title,
+              company: j.company_name || 'Hiring Company',
+              location: j.location || 'Remote',
+              department: j.department || 'Engineering',
+              employmentType: j.employment_type || 'Full-time',
+              salaryMin: j.salary_min,
+              salaryMax: j.salary_max,
+              salary:
+                j.salary_min != null && j.salary_max != null
+                  ? `$${Math.round(j.salary_min / 1000)}k - $${Math.round(j.salary_max / 1000)}k`
+                  : 'Competitive',
+              matchScore,
+              tags: [j.department || 'Engineering', j.employment_type || 'Full-time', j.location || 'Remote'],
+              posted: j.published_at ? new Date(j.published_at).toLocaleDateString() : 'Active',
+            };
+          });
           setRecommendedJobs(mappedJobs);
         }
       })
@@ -479,18 +488,24 @@ const handleResumeDownload = async () => {
     };
   }, [dbUser?.id, dbUser?.full_name, isCandidateRole]);
 
-  // Handle Application Withdrawal
-  const handleWithdrawApplication = (appId: string) => {
-    setApplications((prev) => {
-      const updated = prev.filter((app) => app.id !== appId);
-      try {
-        localStorage.setItem(storageApplicationsKey, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
-      return updated;
-    });
-    addToast('Application view updated.', 'info');
+  // Handle Application Withdrawal (persisted via DELETE /api/applications/:id/withdraw)
+  const handleWithdrawApplication = async (appId: string) => {
+    try {
+      await apiClient.delete(`/applications/${appId}/withdraw`);
+      setApplications((prev) => {
+        const updated = prev.filter((app) => app.id !== appId);
+        try {
+          localStorage.setItem(storageApplicationsKey, JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+        return updated;
+      });
+      addToast('Application withdrawn successfully.', 'info');
+    } catch (err: any) {
+      const msg = err.response?.data?.error?.message || err.message || 'Failed to withdraw application.';
+      addToast(msg, 'error');
+    }
   };
 
   // Filtered applications by stage & search query
@@ -618,7 +633,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={SPRING_GENTLE}
-        className="bg-white rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-md transition-shadow p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+        className="bg-white rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
       >
         <div className="flex items-start gap-5">
           <div className="relative">
@@ -745,13 +760,13 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
             whileHover={{ y: -4, scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setActiveTab('applications')}
-            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-brand-300 transition-all cursor-pointer group"
+            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:border-brand-300 transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between">
               <div className="p-3 rounded-xl bg-blue-50 text-blue-600 group-hover:scale-105 transition-transform">
                 <FileText className="w-6 h-6" />
               </div>
-              <span className="text-2xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
                 In Review
               </span>
             </div>
@@ -770,13 +785,13 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
             whileHover={{ y: -4, scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setActiveTab('interviews')}
-            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-brand-300 transition-all cursor-pointer group"
+            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:border-brand-300 transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between">
               <div className="p-3 rounded-xl bg-purple-50 text-purple-600 group-hover:scale-105 transition-transform">
                 <Clock className="w-6 h-6" />
               </div>
-              <span className="text-2xs font-bold text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-bold text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md">
                 {candidateInterviews.some((i) => i.status === 'SCHEDULED') ? 'Upcoming' : 'Up to date'}
               </span>
             </div>
@@ -797,13 +812,13 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
             whileHover={{ y: -4, scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setActiveTab('profile')}
-            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-brand-300 transition-all cursor-pointer group"
+            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:border-brand-300 transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between">
               <div className="p-3 rounded-xl bg-emerald-50 text-emerald-600 group-hover:scale-105 transition-transform">
                 <Sparkles className="w-6 h-6" />
               </div>
-              <span className="text-2xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
                 ATS 96%
               </span>
             </div>
@@ -824,13 +839,13 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
             whileHover={{ y: -4, scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => setActiveTab('profile')}
-            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-brand-300 transition-all cursor-pointer group"
+            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:border-brand-300 transition-all cursor-pointer group"
           >
             <div className="flex items-center justify-between">
               <div className="p-3 rounded-xl bg-brand-50 text-brand-600 group-hover:scale-105 transition-transform">
                 <Briefcase className="w-6 h-6" />
               </div>
-              <span className="text-2xs font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md">
                 High Match
               </span>
             </div>
@@ -1039,7 +1054,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                 />
               </div>
             ) : (
-              <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+              <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/90 shadow-sm space-y-4">
                 <div className="max-w-xl">
                   <h3 className="font-bold text-slate-900 text-base">Upload Your Resume</h3>
                   <p className="text-xs text-slate-500 mt-1">
@@ -1079,7 +1094,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
           className="space-y-6"
         >
           {/* Controls Bar: Search & Stage Filtering */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-sm">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
               {/* Search Applications Input */}
               <div className="relative flex-1 max-w-md">
@@ -1129,7 +1144,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
 
           {/* Application Status Cards List */}
           {filteredApplications.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-12 text-center space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-12 text-center space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
                 <FileText className="w-7 h-7" />
               </div>
@@ -1220,7 +1235,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
           transition={SPRING_GENTLE}
           className="space-y-6"
         >
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-8 space-y-6">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 tracking-tight">Upcoming Interviews</h2>
@@ -1230,7 +1245,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
               </div>
               <Link
                 to={ROUTES.CANDIDATE_INTERVIEWS}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl transition shadow-2xs self-start sm:self-auto"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl transition shadow-sm self-start sm:self-auto"
               >
                 <Calendar className="w-4 h-4" />
                 <span>Calendar & List Layout View →</span>
@@ -1337,7 +1352,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
           transition={SPRING_GENTLE}
           className="space-y-6"
         >
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-8 space-y-6">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
@@ -1366,10 +1381,10 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                 >
                   <div className="space-y-2">
                     <div className="flex justify-between items-start">
-                      <span className="px-2.5 py-0.5 rounded-full text-2xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {job.matchScore}% Match
                       </span>
-                      <span className="text-2xs text-slate-400">{job.posted}</span>
+                      <span className="text-[10px] text-slate-400">{job.posted}</span>
                     </div>
 
                     <h3 className="font-bold text-slate-900 text-base">{job.title}</h3>
@@ -1386,7 +1401,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                       {job.tags.map((tag: string) => (
                         <span
                           key={tag}
-                          className="px-2 py-0.5 rounded-md text-2xs font-medium bg-slate-100 text-slate-700"
+                          className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-700"
                         >
                           {tag}
                         </span>
@@ -1459,7 +1474,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                 </div>
                 {selectedApplication.salaryRange && (
                   <div className="text-right">
-                    <span className="text-2xs text-slate-400 uppercase font-semibold">Compensation</span>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold">Compensation</span>
                     <p className="text-xs font-bold text-slate-900 mt-0.5">
                       {selectedApplication.salaryRange}
                     </p>
@@ -1508,7 +1523,7 @@ const handleSaveProfile = async (updatedData: CandidateProfileData) => {
                     <p className="text-xs font-bold text-slate-800">
                       {selectedApplication.resumeFileName || (activeResume ? activeResume.fileName : 'Uploaded Resume')}
                     </p>
-                    <p className="text-2xs text-slate-400">
+                    <p className="text-[10px] text-slate-400">
                       PDF Document • ATS {selectedApplication.atsScore || 96}% Verified
                     </p>
                   </div>

@@ -26,9 +26,9 @@ const formatSalary = (offer: CandidateOffer) => {
 
   if (!Number.isFinite(amount)) return 'Not specified';
 
-  return new Intl.NumberFormat('en-IN', {
+  return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: offer.currency || 'INR',
+    currency: offer.currency || 'USD',
     maximumFractionDigits: 0,
   }).format(amount);
 };

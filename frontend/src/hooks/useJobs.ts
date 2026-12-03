@@ -88,26 +88,7 @@ export const useJobs = (initialFilters: JobFilters = {}) => {
     } catch (err: any) {
       const msg = err.response?.data?.error?.message || err.message || 'Failed to fetch jobs';
       setError(msg);
-      console.warn('[useJobs] Fetch warning, using fallback dataset:', msg);
-      // Fallback demo data
-      setJobs([
-        {
-          id: 'b0000000-0000-0000-0000-000000000001',
-          company_id: 'a0000000-0000-0000-0000-000000000001',
-          company_name: 'Acme Corporation',
-          title: 'Senior Full Stack Engineer (TypeScript & React)',
-          description: 'Lead design and development of scalable ATS workflows, APIs, and micro-frontends.',
-          department: 'Engineering',
-          location: 'Remote, US / EU',
-          employment_type: 'Full-time',
-          salary_min: 130000,
-          salary_max: 175000,
-          status: 'PUBLISHED',
-          published_at: new Date().toISOString(),
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      setJobs([]);
     } finally {
       setLoading(false);
     }

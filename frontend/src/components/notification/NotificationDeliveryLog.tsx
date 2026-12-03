@@ -32,73 +32,6 @@ export interface DeliveryLogItem {
   metadata?: Record<string, any>;
 }
 
-const FALLBACK_LOGS: DeliveryLogItem[] = [
-  {
-    id: 'log-sim-01',
-    recipientUserId: 'usr-cand-01',
-    recipientEmail: 'alex.morgan@example.com',
-    recipientName: 'Alex Morgan',
-    channel: 'EMAIL',
-    eventType: 'APPLICATION_RECEIVED',
-    subject: 'Application Confirmed: Senior Full Stack Engineer',
-    contentBody: 'Hello Alex, thank you for submitting your application. Our recruitment team has received your resume and will begin review within 48 business hours.',
-    status: 'SENT',
-    retryCount: 0,
-    errorLog: null,
-    sentAt: '2026-11-14T10:15:00Z',
-    createdAt: '2026-11-14T10:15:00Z',
-    metadata: { applicationId: 'app-001', role: 'Full Stack Engineer' },
-  },
-  {
-    id: 'log-sim-02',
-    recipientUserId: 'usr-cand-02',
-    recipientEmail: 'samira.khan@example.com',
-    recipientName: 'Samira Khan',
-    channel: 'EMAIL',
-    eventType: 'INTERVIEW_SCHEDULED',
-    subject: 'Interview Confirmed: Round 2 - Cloud Security Architecture',
-    contentBody: 'Hi Samira, your technical round has been scheduled for Nov 14 at 16:30 UTC. Video link: https://meet.smart-ats.internal/room/int-samira-k8s',
-    status: 'SENT',
-    retryCount: 0,
-    errorLog: null,
-    sentAt: '2026-11-14T11:00:00Z',
-    createdAt: '2026-11-14T11:00:00Z',
-    metadata: { interviewId: 'int-002', round: 'TECHNICAL' },
-  },
-  {
-    id: 'log-sim-03',
-    recipientUserId: 'usr-cand-03',
-    recipientEmail: 'david.invalid@domain-does-not-exist.test',
-    recipientName: 'David Lee',
-    channel: 'EMAIL',
-    eventType: 'INTERVIEW_RESCHEDULED',
-    subject: 'Interview Update: Reschedule Notice',
-    contentBody: 'Notice: Your upcoming interview has been rescheduled per candidate request.',
-    status: 'FAILED',
-    retryCount: 2,
-    errorLog: '550 5.1.1 Recipient address rejected: User unknown in virtual mailbox table',
-    sentAt: null,
-    createdAt: '2026-11-14T12:30:00Z',
-    metadata: { reason: 'Candidate requested afternoon slot' },
-  },
-  {
-    id: 'log-sim-04',
-    recipientUserId: 'usr-cand-04',
-    recipientEmail: 'elena.rostova@example.com',
-    recipientName: 'Elena Rostova',
-    channel: 'EMAIL',
-    eventType: 'SCORECARD_SUBMITTED',
-    subject: 'Evaluator Scorecard Logged: Final Round Complete',
-    contentBody: 'Confidential notification: Lead evaluator Ranadeep Saha has submitted a hiring scorecard recommendation for Elena Rostova.',
-    status: 'SENT',
-    retryCount: 1,
-    errorLog: null,
-    sentAt: '2026-11-14T14:45:00Z',
-    createdAt: '2026-11-14T14:44:30Z',
-    metadata: { recommendation: 'STRONG_HIRE', rating: 5 },
-  },
-];
-
 export const NotificationDeliveryLog: React.FC = () => {
   const [logs, setLogs] = useState<DeliveryLogItem[]>([]);
   const [emailMode, setEmailMode] = useState<'SIMULATED' | 'LIVE_SMTP'>('SIMULATED');
@@ -124,8 +57,7 @@ export const NotificationDeliveryLog: React.FC = () => {
         setSenderFrom(response.data.senderFrom);
       }
     } catch {
-      // Use fallback telemetry data for development / unprivileged test accounts
-      setLogs(FALLBACK_LOGS);
+      setLogs([]);
     } finally {
       setLoading(false);
     }
@@ -160,7 +92,7 @@ export const NotificationDeliveryLog: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Banner with Simulated Mode Indicator */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-slate-200/90 shadow-sm">
         <div className="flex items-start sm:items-center gap-3.5">
           <div className="p-2.5 rounded-xl bg-purple-100 text-purple-700 shrink-0">
             <Mail className="w-5 h-5" />
@@ -202,7 +134,7 @@ export const NotificationDeliveryLog: React.FC = () => {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             Total Dispatches
           </p>
@@ -212,7 +144,7 @@ export const NotificationDeliveryLog: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <p className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider">
             Successfully Delivered
           </p>
@@ -222,7 +154,7 @@ export const NotificationDeliveryLog: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <p className="text-[11px] font-semibold text-red-600 uppercase tracking-wider">
             Delivery Failures
           </p>
@@ -232,7 +164,7 @@ export const NotificationDeliveryLog: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <p className="text-[11px] font-semibold text-purple-600 uppercase tracking-wider">
             Total Retries Handled
           </p>
@@ -244,7 +176,7 @@ export const NotificationDeliveryLog: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
@@ -264,7 +196,7 @@ export const NotificationDeliveryLog: React.FC = () => {
               onClick={() => setStatusFilter(status)}
               className={`px-3 py-1 rounded-lg transition ${
                 statusFilter === status
-                  ? 'bg-white text-purple-700 shadow-xs font-bold'
+                  ? 'bg-white text-purple-700 shadow-sm font-bold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -275,7 +207,7 @@ export const NotificationDeliveryLog: React.FC = () => {
       </div>
 
       {/* Log Records Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider">
@@ -377,7 +309,7 @@ export const NotificationDeliveryLog: React.FC = () => {
       {selectedLog && (
         <div className="fixed inset-0 z-50 overflow-y-auto" role="presentation">
           <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
             onClick={() => setSelectedLog(null)}
           />
           <div className="flex min-h-full items-center justify-center p-4">

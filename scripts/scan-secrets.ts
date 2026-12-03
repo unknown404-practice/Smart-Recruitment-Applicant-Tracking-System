@@ -12,7 +12,7 @@ const SECRET_PATTERNS: { name: string; regex: RegExp }[] = [
   { name: 'AWS Secret Access Key Pattern', regex: /aws_secret_access_key\s*=\s*[A-Za-z0-9/+=]{40}/i },
   { name: 'Slack Webhook', regex: /https:\/\/hooks\.slack\.com\/services\/T[0-9A-Z]{8}\/B[0-9A-Z]{8}\/[0-9A-Za-z]{24}/ },
   { name: 'Generic Hardcoded JWT', regex: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/ },
-  { name: 'Production Database Password in URL', regex: /postgres:\/\/[^:]+:[^@]+@(?:production|aws|supabase|neon)/i },
+  { name: 'Production Database Password in URL', regex: /postgres(?:ql)?:\/\/[^:]+:[^@]+@(?:production|aws|supabase|neon)/i },
 ];
 
 const IGNORE_DIRS = [
@@ -44,7 +44,8 @@ function scanDirectory(dir: string, foundSecrets: string[]) {
 
       // Only scan code, config, markdown, and env files
       const ext = path.extname(entry.name).toLowerCase();
-      if (!['.ts', '.tsx', '.js', '.jsx', '.json', '.yml', '.yaml', '.sql', '.md', '.env', '.example'].includes(ext)) {
+      const isEnvFile = entry.name === '.env' || entry.name.startsWith('.env.');
+      if (!isEnvFile && !['.ts', '.tsx', '.js', '.jsx', '.json', '.yml', '.yaml', '.sql', '.md', '.env', '.example'].includes(ext)) {
         continue;
       }
 

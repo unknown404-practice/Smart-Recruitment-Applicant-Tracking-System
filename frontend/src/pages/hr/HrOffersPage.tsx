@@ -52,7 +52,7 @@ function buildBlankDraft(cand?: OfferCandidate | null): OfferDetails {
     officeLocation: cand?.location || 'Corporate Headquarters',
     reportsTo: 'Hiring Manager',
     reportsToTitle: 'Department Lead',
-    templateId: 'STANDARD_FULLTIME',
+    templateId: 'STANDARD_FULL_TIME',
     compensation: {
       currency: 'USD',
       baseSalary: 120000,
@@ -281,14 +281,30 @@ export const HrOffersPage: React.FC = () => {
     }
   };
 
-  // Save draft
+  // Save draft (creates new draft or updates existing server draft via PATCH)
   const handleSaveDraft = async () => {
-    if (UUID_REGEX.test(activeOffer.id)) {
-      info('Draft offer is already persisted on the server. Click Review & Issue Offer when ready.', 'Already Saved');
-      return;
-    }
     try {
-      const saved = await persistDraftOffer(activeOffer);
+      let saved: OfferDetails;
+      if (UUID_REGEX.test(activeOffer.id)) {
+        const res = await apiClient.patch(`/offers/${activeOffer.id}`, {
+          salary_amount: Number(activeOffer.compensation.baseSalary),
+          currency: activeOffer.compensation.currency || 'USD',
+          start_date: activeOffer.startDate,
+          expires_at: activeOffer.expirationDate ? `${activeOffer.expirationDate}T23:59:59Z` : undefined,
+        });
+        const updated = res.data?.offer || res.data?.data || {};
+        saved = mapApiOfferToDetails({
+          ...updated,
+          id: updated.id || activeOffer.id,
+          candidate_name: activeOffer.candidateName,
+          candidate_email: activeOffer.candidateEmail,
+          job_title: activeOffer.jobTitle,
+          department: activeOffer.department,
+          company_name: activeOffer.officeLocation,
+        });
+      } else {
+        saved = await persistDraftOffer(activeOffer);
+      }
       await fetchOffersAndCandidates();
       setActiveOffer(saved);
       setActiveView('list');
@@ -308,7 +324,7 @@ export const HrOffersPage: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-2xs font-extrabold uppercase tracking-wide bg-brand-50 text-brand-700 border border-brand-200">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-brand-50 text-brand-700 border border-brand-200">
               Enterprise Offer Lifecycle
             </span>
             <span className="text-xs text-slate-500 font-medium">Enterprise Onboarding Engine</span>
@@ -325,7 +341,7 @@ export const HrOffersPage: React.FC = () => {
         {/* View Switcher and Action Toolbar */}
         <div className="flex items-center gap-2.5 flex-wrap">
           <div
-            className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 shadow-2xs"
+            className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 shadow-sm"
             role="group"
             aria-label="Offers view selector"
           >
@@ -337,7 +353,7 @@ export const HrOffersPage: React.FC = () => {
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 activeView === 'list'
-                  ? 'bg-white text-brand-700 shadow-xs'
+                  ? 'bg-white text-brand-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -353,7 +369,7 @@ export const HrOffersPage: React.FC = () => {
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 activeView === 'composer'
-                  ? 'bg-white text-brand-700 shadow-xs'
+                  ? 'bg-white text-brand-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -438,7 +454,7 @@ export const HrOffersPage: React.FC = () => {
       {modalPreviewOffer && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
             onClick={() => setModalPreviewOffer(null)}
           />
           <div className="flex min-h-full items-center justify-center p-4">

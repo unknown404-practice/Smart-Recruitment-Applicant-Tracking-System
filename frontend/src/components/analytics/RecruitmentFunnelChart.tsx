@@ -56,7 +56,7 @@ export const RecruitmentFunnelChart: React.FC<RecruitmentFunnelChartProps> = ({
 }) => {
   if (isLoading) {
     return (
-      <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-4 animate-pulse">
+      <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-4 animate-pulse">
         <div className="h-5 w-48 bg-slate-200 rounded" />
         <div className="space-y-4 pt-2">
           {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -75,7 +75,7 @@ export const RecruitmentFunnelChart: React.FC<RecruitmentFunnelChartProps> = ({
 
   if (!funnel || funnel.length === 0 || totalApplications === 0) {
     return (
-      <div className="bg-white p-8 rounded-2xl border border-slate-200/90 shadow-xs text-center space-y-3">
+      <div className="bg-white p-8 rounded-2xl border border-slate-200/90 shadow-sm text-center space-y-3">
         <div className="w-12 h-12 bg-slate-50 text-slate-400 rounded-full flex items-center justify-center mx-auto border border-slate-200">
           <Filter className="w-6 h-6" />
         </div>
@@ -88,7 +88,7 @@ export const RecruitmentFunnelChart: React.FC<RecruitmentFunnelChartProps> = ({
   }
 
   return (
-    <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-6">
+    <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
         <div>
           <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
@@ -169,7 +169,7 @@ export const RecruitmentFunnelChart: React.FC<RecruitmentFunnelChartProps> = ({
                   initial={{ width: 0 }}
                   animate={{ width: `${barWidth}%` }}
                   transition={{ duration: 0.6, delay: index * 0.05 }}
-                  className={`h-full rounded-full bg-gradient-to-r ${config.bgGradient} shadow-xs transition-all`}
+                  className={`h-full rounded-full bg-gradient-to-r ${config.bgGradient} shadow-sm transition-all`}
                 />
               </div>
 

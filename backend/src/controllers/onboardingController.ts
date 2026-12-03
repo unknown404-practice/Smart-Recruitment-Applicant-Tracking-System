@@ -216,10 +216,15 @@ export async function getOnboardingTasks(req: Request, res: Response): Promise<v
         const userRes = await query('SELECT company_id FROM users WHERE firebase_uid = $1 LIMIT 1;', [callerUid]);
         adminCompanyId = userRes.rows[0]?.company_id || null;
       }
-      if (adminCompanyId) {
-        sql += ` AND j.company_id = $${paramIndex++}`;
-        params.push(adminCompanyId);
+      if (!adminCompanyId) {
+        res.status(403).json({
+          success: false,
+          error: { message: 'Forbidden: ADMIN user has no assigned company', statusCode: 403 },
+        });
+        return;
       }
+      sql += ` AND j.company_id = $${paramIndex++}`;
+      params.push(adminCompanyId);
     } else if (callerRole !== 'SUPER_ADMIN') {
       res.status(403).json({
         success: false,
@@ -359,7 +364,8 @@ export async function toggleOnboardingTask(req: Request, res: Response): Promise
       FROM onboarding_tasks ot
       JOIN candidate_profiles cp ON ot.candidate_id = cp.id
       JOIN users u ON cp.user_id = u.id
-      LEFT JOIN applications a ON ot.application_id = a.id
+      LEFT JOIN offer_records o ON ot.offer_id = o.id
+      LEFT JOIN applications a ON COALESCE(ot.application_id, o.application_id) = a.id
       LEFT JOIN jobs j ON a.job_id = j.id
       WHERE ot.id = $1
       LIMIT 1;
@@ -402,7 +408,7 @@ export async function toggleOnboardingTask(req: Request, res: Response): Promise
         });
         return;
       }
-      if (taskRow.job_company_id && staffCompanyId !== taskRow.job_company_id) {
+      if (!taskRow.job_company_id || staffCompanyId !== taskRow.job_company_id) {
         res.status(403).json({
           success: false,
           error: {
@@ -418,7 +424,7 @@ export async function toggleOnboardingTask(req: Request, res: Response): Promise
         const userRes = await query('SELECT company_id FROM users WHERE firebase_uid = $1 LIMIT 1;', [callerUid]);
         adminCompanyId = userRes.rows[0]?.company_id || null;
       }
-      if (adminCompanyId && taskRow.job_company_id && adminCompanyId !== taskRow.job_company_id) {
+      if (!adminCompanyId || !taskRow.job_company_id || adminCompanyId !== taskRow.job_company_id) {
         res.status(403).json({
           success: false,
           error: {

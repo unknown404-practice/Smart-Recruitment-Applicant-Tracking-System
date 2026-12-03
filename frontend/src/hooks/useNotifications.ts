@@ -35,8 +35,7 @@ export const useNotifications = () => {
         setUnreadCount(res.data.unreadCount || 0);
       }
     } catch {
-      setNotifications([]);
-      setUnreadCount(0);
+      // Retain prior notifications on transient polling errors
     } finally {
       setLoading(false);
     }
@@ -51,6 +50,12 @@ export const useNotifications = () => {
 
   const markAsRead = useCallback(
     async (id: string) => {
+      const target = notifications.find((n) => n.id === id);
+      if (!target || target.isRead) return;
+
+      const prevNotifications = notifications;
+      const prevUnreadCount = unreadCount;
+
       // Optimistic update
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: true, readAt: new Date().toISOString() } : n))
@@ -60,13 +65,18 @@ export const useNotifications = () => {
       try {
         await apiClient.patch(`/notifications/${id}/read`);
       } catch (err) {
-        console.warn('[useNotifications] Failed to sync read status:', err);
+        console.warn('[useNotifications] Failed to sync read status, rolling back:', err);
+        setNotifications(prevNotifications);
+        setUnreadCount(prevUnreadCount);
       }
     },
-    []
+    [notifications, unreadCount]
   );
 
   const markAllAsRead = useCallback(async () => {
+    const prevNotifications = notifications;
+    const prevUnreadCount = unreadCount;
+
     setNotifications((prev) =>
       prev.map((n) => ({ ...n, isRead: true, readAt: new Date().toISOString() }))
     );
@@ -75,9 +85,11 @@ export const useNotifications = () => {
     try {
       await apiClient.post('/notifications/read-all');
     } catch (err) {
-      console.warn('[useNotifications] Failed to sync mark-all-read:', err);
+      console.warn('[useNotifications] Failed to sync mark-all-read, rolling back:', err);
+      setNotifications(prevNotifications);
+      setUnreadCount(prevUnreadCount);
     }
-  }, []);
+  }, [notifications, unreadCount]);
 
   return {
     notifications,

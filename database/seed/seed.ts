@@ -459,20 +459,22 @@ export async function runSeed(options: { closePool?: boolean } = { closePool: tr
 
     // 4. Seed 21 Candidates, Resumes, Applications, and Audit Histories
     console.log(`[Seed] Provisioning ${SEED_CANDIDATES.length} Candidates across all Pipeline stages...`);
+    const defaultSeedCandidateHash = await hashPassword('CandidatePassword123!');
 
     for (const cand of SEED_CANDIDATES) {
-      // 4a. Insert User
+      // 4a. Insert User (with scrypt hash so no passwordless accounts exist)
       const userRes = await client.query(
         `
-        INSERT INTO users (firebase_uid, email, full_name, role, company_id, is_active, created_at, updated_at)
-        VALUES ($1, $2, $3, 'CANDIDATE', NULL, TRUE, NOW(), NOW())
+        INSERT INTO users (firebase_uid, email, full_name, role, company_id, password_hash, is_active, created_at, updated_at)
+        VALUES ($1, $2, $3, 'CANDIDATE', NULL, $4, TRUE, NOW(), NOW())
         ON CONFLICT (firebase_uid) DO UPDATE SET
           email = EXCLUDED.email,
           full_name = EXCLUDED.full_name,
+          password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash),
           updated_at = NOW()
         RETURNING id;
         `,
-        [cand.firebaseUid, cand.email, cand.fullName]
+        [cand.firebaseUid, cand.email, cand.fullName, defaultSeedCandidateHash]
       );
       const userId = userRes.rows[0].id;
 
@@ -502,25 +504,36 @@ export async function runSeed(options: { closePool?: boolean } = { closePool: tr
       );
       const profileId = profileRes.rows[0].id;
 
-      // 4c. Create Real Synthetic PDF Resume on Disk and Metadata in DB
+      // 4c. Create Real Synthetic PDF Resume on Disk and Metadata in DB (idempotent)
       const pdfBuffer = createSyntheticPdfBuffer(cand.fullName, cand.headline);
-      const storedFileName = `seed_resume_${cand.firebaseUid}_${Date.now()}.pdf`;
+      const storedFileName = `seed_resume_${cand.firebaseUid}.pdf`;
       const filePath = getSafeStoragePath(storedFileName);
-      fs.writeFileSync(filePath, pdfBuffer);
+      if (!fs.existsSync(filePath)) {
+        fs.writeFileSync(filePath, pdfBuffer);
+      }
 
       const sha256 = crypto.createHash('sha256').update(pdfBuffer).digest('hex');
 
-      const resumeRes = await client.query(
-        `
-        INSERT INTO resume_metadata (
-          candidate_id, file_name, stored_file_name, file_size, mime_type, sha256_hash, created_at
-        )
-        VALUES ($1, $2, $3, $4, 'application/pdf', $5, NOW())
-        RETURNING id;
-        `,
-        [profileId, cand.resumeFileName, storedFileName, pdfBuffer.length, sha256]
+      const existingResumeRes = await client.query(
+        `SELECT id FROM resume_metadata WHERE candidate_id = $1 AND stored_file_name = $2 LIMIT 1;`,
+        [profileId, storedFileName]
       );
-      const resumeId = resumeRes.rows[0].id;
+      let resumeId: string;
+      if (existingResumeRes.rows[0]?.id) {
+        resumeId = existingResumeRes.rows[0].id;
+      } else {
+        const resumeRes = await client.query(
+          `
+          INSERT INTO resume_metadata (
+            candidate_id, file_name, stored_file_name, file_size, mime_type, sha256_hash, created_at
+          )
+          VALUES ($1, $2, $3, $4, 'application/pdf', $5, NOW())
+          RETURNING id;
+          `,
+          [profileId, cand.resumeFileName, storedFileName, pdfBuffer.length, sha256]
+        );
+        resumeId = resumeRes.rows[0].id;
+      }
 
       // 4d. Insert Application
       const appRes = await client.query(

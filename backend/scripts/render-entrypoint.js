@@ -29,8 +29,16 @@ const hashPassword = resolveHashPassword();
 const MIGRATION_LOCK_ID = 849203948;
 
 function resolveSslConfig() {
+  const buildSsl = () => {
+    const ca = process.env.DB_SSL_CA
+      ? process.env.DB_SSL_CA.replace(/\\n/g, '\n')
+      : undefined;
+    const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false';
+    return ca ? { rejectUnauthorized, ca } : { rejectUnauthorized };
+  };
+
   if (process.env.DB_SSL === 'true') {
-    return { rejectUnauthorized: false };
+    return buildSsl();
   }
   if (process.env.DB_SSL === 'false') {
     return undefined;
@@ -39,7 +47,7 @@ function resolveSslConfig() {
     process.env.DATABASE_URL &&
     (process.env.DATABASE_URL.includes('sslmode=require') || process.env.RENDER === 'true')
   ) {
-    return { rejectUnauthorized: false };
+    return buildSsl();
   }
   return undefined;
 }

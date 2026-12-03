@@ -43,6 +43,7 @@ describe('Notification Delivery & In-App Notification APIs (/api/notifications)'
     uid: 'admin-uid-001',
     email: 'admin@smartats.com',
     role: 'ADMIN',
+    companyId: 'a0000000-0000-0000-0000-000000000001',
     isActive: true,
   };
 

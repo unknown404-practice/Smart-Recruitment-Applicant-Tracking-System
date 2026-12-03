@@ -52,7 +52,7 @@ describe('Private Resume Streaming & Ownership Verification (/api/resumes)', () 
   const adminUser = {
     uid: 'admin-user-firebase-uid',
     email: 'admin@company.com',
-    role: 'ADMIN',
+    role: 'SUPER_ADMIN',
     isActive: true,
   };
 

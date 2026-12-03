@@ -18,8 +18,8 @@ export class AnalyticsController {
       }
 
       // Restrict access to authorized staff roles
-      const role = user.role;
-      if (!['ADMIN', 'SUPER_ADMIN', 'HR', 'RECRUITER'].includes(role)) {
+      const role = (user.role || '').toUpperCase();
+      if (!['ADMIN', 'SUPER_ADMIN', 'HR', 'HR_MANAGER', 'RECRUITER'].includes(role)) {
         res.status(403).json({ success: false, message: 'Forbidden: Insufficient permissions for analytics' });
         return;
       }
@@ -126,8 +126,8 @@ export class AnalyticsController {
         return;
       }
 
-      const role = user.role;
-      if (!['ADMIN', 'SUPER_ADMIN', 'HR', 'RECRUITER'].includes(role)) {
+      const role = (user.role || '').toUpperCase();
+      if (!['ADMIN', 'SUPER_ADMIN', 'HR', 'HR_MANAGER', 'RECRUITER'].includes(role)) {
         res.status(403).json({ success: false, message: 'Forbidden' });
         return;
       }

@@ -30,7 +30,7 @@ describe('Candidate Multi-Filter Search & Audit History APIs (Floor 13)', () => 
   const adminUser = {
     uid: 'admin-platform-uid-01',
     email: 'admin@platform.com',
-    role: 'ADMIN',
+    role: 'SUPER_ADMIN',
     isActive: true,
   };
 

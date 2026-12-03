@@ -128,7 +128,7 @@ export const InterviewRescheduleModal: React.FC<InterviewRescheduleModalProps> =
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto" role="presentation">
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />

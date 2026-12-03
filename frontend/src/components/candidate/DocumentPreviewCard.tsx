@@ -162,7 +162,7 @@ export const DocumentPreviewCard: React.FC<DocumentPreviewCardProps> = ({
     <>
       {/* Document Card Container */}
       <div
-        className={`bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all overflow-hidden ${className}`}
+        className={`bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all overflow-hidden ${className}`}
       >
         {/* Top Header Bar */}
         <div className="px-5 py-3.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
@@ -185,7 +185,7 @@ export const DocumentPreviewCard: React.FC<DocumentPreviewCardProps> = ({
             {/* File Icon & Names */}
             <div className="flex items-start gap-4">
               <div
-                className={`w-14 h-14 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${
+                className={`w-14 h-14 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
                   isPdf
                     ? 'bg-rose-50 text-rose-600 border border-rose-200'
                     : 'bg-blue-50 text-blue-600 border border-blue-200'
@@ -221,7 +221,7 @@ export const DocumentPreviewCard: React.FC<DocumentPreviewCardProps> = ({
             {/* Quick ATS Readiness Pill */}
             {resume.atsScore && (
               <div className="flex items-center sm:flex-col sm:items-end justify-between bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-3.5 py-2 shrink-0">
-                <span className="text-2xs font-semibold text-emerald-800 uppercase tracking-wider">
+                <span className="text-[10px] font-semibold text-emerald-800 uppercase tracking-wider">
                   ATS Match Score
                 </span>
                 <span className="text-lg font-extrabold text-emerald-700 flex items-center gap-1">
@@ -240,7 +240,7 @@ export const DocumentPreviewCard: React.FC<DocumentPreviewCardProps> = ({
                   <FileCheck2 className="w-3.5 h-3.5 text-brand-600" />
                   Auto-Detected Resume Skills ({resume.extractedSkills.length})
                 </span>
-                <span className="text-2xs text-slate-400">Parsed by SmartATS Engine</span>
+                <span className="text-[10px] text-slate-400">Parsed by SmartATS Engine</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {resume.extractedSkills.slice(0, 8).map((skill, idx) => (
@@ -327,21 +327,21 @@ export const DocumentPreviewCard: React.FC<DocumentPreviewCardProps> = ({
           {/* Document Metadata Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
             <div>
-              <p className="text-2xs uppercase font-semibold text-slate-400">File Type</p>
+              <p className="text-[10px] uppercase font-semibold text-slate-400">File Type</p>
               <p className="text-xs font-bold text-slate-800 mt-0.5">
                 {isPdf ? 'Adobe PDF Document' : isDocx ? 'Microsoft Word' : 'Document'}
               </p>
             </div>
             <div>
-              <p className="text-2xs uppercase font-semibold text-slate-400">File Size</p>
+              <p className="text-[10px] uppercase font-semibold text-slate-400">File Size</p>
               <p className="text-xs font-bold text-slate-800 mt-0.5">{formatFileSize(resume.fileSize)}</p>
             </div>
             <div>
-              <p className="text-2xs uppercase font-semibold text-slate-400">Uploaded Date</p>
+              <p className="text-[10px] uppercase font-semibold text-slate-400">Uploaded Date</p>
               <p className="text-xs font-bold text-slate-800 mt-0.5">{formatUploadedDate(resume.uploadedAt)}</p>
             </div>
             <div>
-              <p className="text-2xs uppercase font-semibold text-slate-400">ATS Readiness</p>
+              <p className="text-[10px] uppercase font-semibold text-slate-400">ATS Readiness</p>
               <p className="text-xs font-bold text-emerald-600 mt-0.5">
                 {resume.atsScore ? `${resume.atsScore}% Score` : 'Parsed & Active'}
               </p>

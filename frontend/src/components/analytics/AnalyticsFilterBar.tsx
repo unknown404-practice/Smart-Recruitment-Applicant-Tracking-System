@@ -36,7 +36,7 @@ export const AnalyticsFilterBar: React.FC<AnalyticsFilterBarProps> = ({
     filters.datePreset !== 'ALL';
 
   return (
-    <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+    <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-sm space-y-4">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2 text-slate-800 font-semibold text-sm">
           <Filter className="w-4 h-4 text-brand-600" />
@@ -52,7 +52,7 @@ export const AnalyticsFilterBar: React.FC<AnalyticsFilterBarProps> = ({
               onClick={() => onPresetChange(preset.id)}
               className={`px-3 py-1 rounded-xl text-xs font-medium transition ${
                 filters.datePreset === preset.id
-                  ? 'bg-brand-600 text-white shadow-xs'
+                  ? 'bg-brand-600 text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
               }`}
             >
@@ -124,8 +124,7 @@ export const AnalyticsFilterBar: React.FC<AnalyticsFilterBarProps> = ({
             value={filters.startDate}
             onChange={(e) => onFilterChange('startDate', e.target.value)}
             className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
-          >
-          </input>
+          />
         </div>
 
         {/* End Date */}

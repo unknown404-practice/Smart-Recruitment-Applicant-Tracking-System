@@ -442,9 +442,17 @@ export function renderOfferLetterHtml(
       return `[Pending ${key.replace(/_/g, ' ')}]`;
     }
 
-    // Logo URLs and safe styles may remain raw if explicitly approved
-    if (key === 'company_logo' && options?.allowUnescapedHtml) {
-      return String(rawVal);
+    if (key === 'company_logo') {
+      const rawUrl = String(rawVal).trim();
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          return escapeHtml(parsed.toString());
+        }
+      } catch {
+        // invalid URL falls through
+      }
+      return '';
     }
 
     return escapeHtml(rawVal);
@@ -478,6 +486,7 @@ export function computeOfferChecksum(payload: {
  */
 export function createOfferSnapshotPayload(data: {
   offerId: string;
+  applicationId?: string;
   offerLetterHtml: string;
   salaryAmount: number | string;
   currency?: string;
@@ -491,6 +500,7 @@ export function createOfferSnapshotPayload(data: {
   const issuedAt = new Date().toISOString();
 
   const sha256Checksum = computeOfferChecksum({
+    applicationId: data.applicationId,
     offerLetterHtml: data.offerLetterHtml,
     salaryAmount,
     currency,

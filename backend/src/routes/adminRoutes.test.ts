@@ -39,6 +39,7 @@ describe('Admin APIs & RBAC Directory (/api/admin)', () => {
     uid: 'admin-firebase-uid',
     email: 'admin@ats.com',
     role: 'ADMIN',
+    companyId: '99846312-3e28-4835-be02-2374bb4d0234',
     isActive: true,
   };
 
@@ -46,6 +47,7 @@ describe('Admin APIs & RBAC Directory (/api/admin)', () => {
     uid: 'hr-firebase-uid',
     email: 'hr@ats.com',
     role: 'HR',
+    companyId: '99846312-3e28-4835-be02-2374bb4d0234',
     isActive: true,
   };
 

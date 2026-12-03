@@ -145,7 +145,7 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
       {/* Header Container */}
       <div className="p-5 sm:p-6 border-b border-slate-100 bg-slate-50/50">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -167,7 +167,7 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({
                 type="button"
                 onClick={onRefresh}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition shadow-2xs disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition shadow-sm disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
@@ -188,12 +188,12 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({
                   placeholder="Search activity by title, candidate, job, or reason..."
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white"
+                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white"
                 />
               </div>
               <button
                 type="submit"
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition shadow-2xs"
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm"
               >
                 Search
               </button>
@@ -225,7 +225,7 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({
                     onClick={() => handleTypeSelect(tab.value)}
                     className={`px-2.5 py-1 text-xs font-medium rounded-full transition whitespace-nowrap border shrink-0 ${
                       isActive
-                        ? 'bg-brand-600 text-white border-brand-600 shadow-2xs'
+                        ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                     }`}
                   >
@@ -309,8 +309,8 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({
                     <div
                       className={`ml-4 p-3.5 sm:p-4 rounded-xl border transition ${
                         isExpanded
-                          ? 'border-brand-300 bg-brand-50/20 shadow-xs'
-                          : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-2xs'
+                          ? 'border-brand-300 bg-brand-50/20 shadow-sm'
+                          : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-sm'
                       }`}
                     >
                       {/* Top Row: Title, Action Badge & Timestamp */}

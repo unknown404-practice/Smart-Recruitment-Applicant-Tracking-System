@@ -327,8 +327,6 @@ test.describe('End-to-End Journey: Interview Scheduling -> Feedback Scorecard ->
 
     // Verify activity feed elements appear on the page
     const activityFeedHeader = page.getByRole('heading', { name: /Activity Feed|System Activity/i });
-    if (await activityFeedHeader.isVisible()) {
-      await expect(activityFeedHeader).toBeVisible();
-    }
+    await expect(activityFeedHeader).toBeVisible();
   });
 });

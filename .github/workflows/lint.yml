@@ -27,10 +27,16 @@ jobs:
           cd backend
           npm ci
 
+      - name: Run ESLint Check
+        run: |
+          cd backend
+          npm run lint
+
       - name: Run TypeScript Compile Check
         run: |
           cd backend
           npx tsc --noEmit
+          npx tsc -p tsconfig.test.json
 
       - name: Run Backend Test Suite
         run: |
@@ -59,6 +65,11 @@ jobs:
         run: |
           cd frontend
           npm ci
+
+      - name: Run ESLint Check
+        run: |
+          cd frontend
+          npm run lint
 
       - name: Run TypeScript Compile Check
         run: |
@@ -123,3 +134,16 @@ jobs:
           DB_PASSWORD: postgres
         run: |
           node ./backend/node_modules/ts-node/dist/bin.js --project ./backend/tsconfig.json --transpile-only database/seed/seed.ts
+
+      - name: Run Real PostgreSQL Integration Suite
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: smart_ats_db
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+          JWT_SECRET: ci-integration-test-jwt-secret-key-min-32-chars
+          JWT_REFRESH_SECRET: ci-integration-test-refresh-secret-key-min-32
+        run: |
+          cd backend
+          npm run test:integration

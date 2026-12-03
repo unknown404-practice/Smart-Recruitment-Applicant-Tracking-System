@@ -32,30 +32,19 @@ export const publicCache = (options: CacheOptions = {}) => {
       return next();
     }
 
-    // Set Cache-Control and Vary headers for CDN and browser caching
-    res.setHeader('Cache-Control', `public, max-age=${maxAge}, stale-while-revalidate=${swr}`);
-    res.setHeader('Vary', varyHeaders.join(', '));
+    res.setHeader('Vary', Array.from(new Set([...varyHeaders, 'Origin', 'Authorization'])).join(', '));
 
-    // Capture response body for ETag computation and 304 handling
-    const originalJson = res.json.bind(res);
     const originalSend = res.send.bind(res);
 
-    res.json = function (body: any): Response {
-      const content = typeof body === 'string' ? body : JSON.stringify(body);
-      const hash = crypto.createHash('md5').update(content).digest('hex');
-      const etag = `W/"${content.length.toString(16)}-${hash.substring(0, 16)}"`;
-
-      res.setHeader('ETag', etag);
-
-      const clientEtag = req.headers['if-none-match'];
-      if (clientEtag && (clientEtag === etag || clientEtag.includes(etag))) {
-        return res.status(304).end();
+    res.send = function (body: any): Response {
+      if (res.statusCode >= 400) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.removeHeader('ETag');
+        return originalSend(body);
       }
 
-      return originalJson(body);
-    };
+      res.setHeader('Cache-Control', `public, max-age=${maxAge}, stale-while-revalidate=${swr}`);
 
-    res.send = function (body: any): Response {
       if (typeof body === 'string' || Buffer.isBuffer(body)) {
         const hash = crypto.createHash('md5').update(body).digest('hex');
         const etag = `W/"${body.length.toString(16)}-${hash.substring(0, 16)}"`;

@@ -195,7 +195,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
 
   return (
     <div
-      className={`bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-sm transition-all overflow-hidden ${className}`}
+      className={`bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-sm transition-all overflow-hidden ${className}`}
     >
       {/* ------------------------------------------------------------------- */}
       {/* CARD HEADER: Job, Company, Badges */}
@@ -203,7 +203,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
       <div className="p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-start justify-between gap-5 bg-gradient-to-r from-white via-slate-50/30 to-white">
         <div className="flex items-start gap-4">
           {/* Company Avatar / Logo */}
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-2xs">
+          <div className="w-[52px] h-[52px] rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-600 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-sm">
             {application.companyLogo ? (
               <img
                 src={application.companyLogo}
@@ -288,10 +288,10 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
       {/* ------------------------------------------------------------------- */}
       <div className="px-6 py-5 bg-slate-50/70 border-b border-slate-100">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider">
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
             Application Progress Tracker
           </span>
-          <span className="text-2xs font-semibold text-slate-600">
+          <span className="text-[10px] font-semibold text-slate-600">
             {isRejected
               ? 'Application Closed'
               : isOffered
@@ -328,7 +328,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
                     isStepRejected
                       ? 'bg-rose-600 text-white shadow-sm ring-4 ring-rose-100'
                       : isCompleted
-                      ? 'bg-emerald-600 text-white shadow-xs'
+                      ? 'bg-emerald-600 text-white shadow-sm'
                       : isCurrent
                       ? 'bg-brand-600 text-white shadow-md ring-4 ring-brand-100 animate-pulse'
                       : 'bg-white border-2 border-slate-300 text-slate-400'
@@ -345,7 +345,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
 
                 <div className="text-center mt-2">
                   <p
-                    className={`text-2xs font-bold ${
+                    className={`text-[10px] font-bold ${
                       isStepRejected
                         ? 'text-rose-700'
                         : isCurrent
@@ -394,7 +394,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
             )}
 
             <div className="space-y-0.5">
-              <span className="font-bold uppercase tracking-wider text-2xs">
+              <span className="font-bold uppercase tracking-wider text-[10px]">
                 {isRejected
                   ? 'Application Concluded'
                   : isOffered
@@ -406,7 +406,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
               <p className="font-medium leading-relaxed">{application.nextAction}</p>
 
               {application.interviewDate && (
-                <div className="pt-2 flex flex-wrap items-center gap-3 text-2xs font-semibold text-purple-800">
+                <div className="pt-2 flex flex-wrap items-center gap-3 text-[10px] font-semibold text-purple-800">
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-purple-600" />
                     {application.interviewDate}
@@ -449,7 +449,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
               <p className="font-bold text-slate-800 truncate max-w-[200px] sm:max-w-xs">
                 {application.resumeFileName || 'Candidate_Resume.pdf'}
               </p>
-              <div className="flex items-center gap-1.5 text-2xs text-slate-400">
+              <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                 <span>{formatFileSize(application.resumeFileSize)}</span>
                 <span>•</span>
                 <span className="text-emerald-700 font-semibold">
@@ -498,7 +498,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
         {/* Collapsible Cover Notes Drawer */}
         {isCoverNotesExpanded && application.coverNotes && (
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 animate-fadeIn">
-            <span className="text-2xs font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
               Submitted Cover Notes
             </span>
             <p className="italic leading-relaxed text-slate-800 whitespace-pre-line">
@@ -537,7 +537,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
             {/* Status overview */}
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex items-center justify-between">
               <div>
-                <span className="text-2xs text-slate-400 uppercase font-bold">Current Stage</span>
+                <span className="text-[10px] text-slate-400 uppercase font-bold">Current Stage</span>
                 <div className="mt-1">
                   <Badge variant={application.stage} size="md" dot>
                     {application.stage}
@@ -547,7 +547,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
 
               {application.salaryRange && (
                 <div className="text-right">
-                  <span className="text-2xs text-slate-400 uppercase font-bold">Estimated Comp</span>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold">Estimated Comp</span>
                   <p className="font-bold text-slate-900 mt-1">{application.salaryRange}</p>
                 </div>
               )}
@@ -555,7 +555,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
 
             {/* Next Action */}
             <div className="p-4 rounded-xl bg-brand-50/60 border border-brand-200 text-brand-900 space-y-1">
-              <h5 className="font-bold uppercase tracking-wider text-2xs text-brand-800">
+              <h5 className="font-bold uppercase tracking-wider text-[10px] text-brand-800">
                 Recruitment Action Item
               </h5>
               <p className="font-medium">{application.nextAction}</p>
@@ -563,7 +563,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
 
             {/* Attached Materials */}
             <div className="space-y-2">
-              <h5 className="font-bold text-slate-700 uppercase tracking-wider text-2xs">
+              <h5 className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
                 Attached Application Materials
               </h5>
               <div className="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between">
@@ -573,7 +573,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
                     <p className="font-bold text-slate-800">
                       {application.resumeFileName || 'Rekha_Sharma_Resume.pdf'}
                     </p>
-                    <p className="text-2xs text-slate-400">
+                    <p className="text-[10px] text-slate-400">
                       {formatFileSize(application.resumeFileSize)} • ATS Verified
                     </p>
                   </div>
@@ -594,7 +594,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
             {/* Submitted Cover Notes */}
             {application.coverNotes && (
               <div className="space-y-2">
-                <h5 className="font-bold text-slate-700 uppercase tracking-wider text-2xs">
+                <h5 className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
                   Submitted Cover Notes
                 </h5>
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 leading-relaxed italic">
@@ -641,7 +641,7 @@ export const ApplicationStatusCard: React.FC<ApplicationStatusCardProps> = ({
               <strong className="text-slate-900">{application.company}</strong> that you are no longer
               actively seeking this role.
             </p>
-            <p className="text-2xs text-slate-500">
+            <p className="text-[10px] text-slate-500">
               You may submit a new application in the future if this position remains open.
             </p>
           </div>

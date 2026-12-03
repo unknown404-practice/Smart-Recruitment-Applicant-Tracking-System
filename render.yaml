@@ -50,8 +50,8 @@ services:
       - key: JWT_REFRESH_TTL_SECONDS
         value: "604800"
       - key: ALLOW_PUBLIC_ADMIN_REGISTRATION
-        value: "true"
+        value: "false"
       - key: SEED_DEMO_USERS
-        value: "true"
+        value: "false"
       - key: EMAIL_MODE
         value: SIMULATED

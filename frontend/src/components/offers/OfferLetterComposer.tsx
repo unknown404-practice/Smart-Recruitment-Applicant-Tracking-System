@@ -151,7 +151,7 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
             type="button"
             onClick={() => setActiveTab('candidate')}
             className={`px-3 py-1.5 rounded-lg transition whitespace-nowrap ${
-              activeTab === 'candidate' ? 'bg-white text-brand-700 shadow-xs' : 'hover:text-slate-900'
+              activeTab === 'candidate' ? 'bg-white text-brand-700 shadow-sm' : 'hover:text-slate-900'
             }`}
           >
             Candidate & Role
@@ -160,7 +160,7 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
             type="button"
             onClick={() => setActiveTab('compensation')}
             className={`px-3 py-1.5 rounded-lg transition whitespace-nowrap ${
-              activeTab === 'compensation' ? 'bg-white text-brand-700 shadow-xs' : 'hover:text-slate-900'
+              activeTab === 'compensation' ? 'bg-white text-brand-700 shadow-sm' : 'hover:text-slate-900'
             }`}
           >
             Compensation
@@ -169,7 +169,7 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
             type="button"
             onClick={() => setActiveTab('dates')}
             className={`px-3 py-1.5 rounded-lg transition whitespace-nowrap ${
-              activeTab === 'dates' ? 'bg-white text-brand-700 shadow-xs' : 'hover:text-slate-900'
+              activeTab === 'dates' ? 'bg-white text-brand-700 shadow-sm' : 'hover:text-slate-900'
             }`}
           >
             Dates & Deadlines
@@ -178,7 +178,7 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
             type="button"
             onClick={() => setActiveTab('terms')}
             className={`px-3 py-1.5 rounded-lg transition whitespace-nowrap ${
-              activeTab === 'terms' ? 'bg-white text-brand-700 shadow-xs' : 'hover:text-slate-900'
+              activeTab === 'terms' ? 'bg-white text-brand-700 shadow-sm' : 'hover:text-slate-900'
             }`}
           >
             Terms & Addendum
@@ -200,7 +200,7 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
                 <select
                   value={selectedCandidateId}
                   onChange={(e) => handleCandidateChange(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 shadow-2xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 appearance-none pr-10"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 shadow-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 appearance-none pr-10"
                 >
                   {availableCandidates.length === 0 ? (
                     <option value="">No active candidates available</option>
@@ -237,7 +237,7 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
                       onClick={() => updateField('templateId', tId)}
                       className={`text-left p-3 rounded-xl border transition flex flex-col justify-between ${
                         isSelected
-                          ? 'border-brand-500 bg-brand-50/40 ring-2 ring-brand-500/20 shadow-xs'
+                          ? 'border-brand-500 bg-brand-50/40 ring-2 ring-brand-500/20 shadow-sm'
                           : 'border-slate-200 hover:border-slate-300 bg-white'
                       }`}
                     >
@@ -709,7 +709,7 @@ export const OfferLetterComposer: React.FC<OfferLetterComposerProps> = ({
             <button
               type="button"
               onClick={onSaveDraft}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 shadow-2xs transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 shadow-sm transition"
             >
               <Save className="w-3.5 h-3.5 text-slate-500" />
               <span>Save Draft</span>

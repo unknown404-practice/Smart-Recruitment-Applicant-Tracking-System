@@ -3,8 +3,32 @@ import { z } from 'zod';
 import { query, getClient } from '../config/database';
 import { generateOfferLetterHtml } from '../services/offerTemplateService';
 import { validateStageTransition } from '../services/stageMachine';
+import { sendNotification } from '../services/notificationService';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function sendSanitizedOfferError(res: Response, error: any, fallbackMessage: string): void {
+  const statusCode = Number(error?.statusCode) || 500;
+  const isProd = process.env.NODE_ENV === 'production';
+  const safeMessage =
+    statusCode < 500 || !isProd ? error?.message || fallbackMessage : fallbackMessage;
+  res.status(statusCode).json({
+    success: false,
+    error: {
+      message: safeMessage,
+      statusCode,
+    },
+  });
+}
+
+async function safeRollback(client: any, inTransaction: boolean): Promise<void> {
+  if (!inTransaction) return;
+  try {
+    await client.query('ROLLBACK');
+  } catch (rbErr) {
+    console.error('[OfferController] Rollback error:', rbErr);
+  }
+}
 
 /**
  * Zod validation schema for creating a draft offer
@@ -353,13 +377,138 @@ export async function createDraftOffer(req: Request, res: Response): Promise<voi
       throw insertError;
     }
   } catch (error: any) {
-    res.status(error.statusCode || 500).json({
-      success: false,
-      error: {
-        message: error.message || 'Internal server error while creating draft offer',
-        statusCode: error.statusCode || 500,
-      },
+    sendSanitizedOfferError(res, error, 'Internal server error while creating draft offer');
+  }
+}
+
+/**
+ * PATCH/PUT /api/offers/:id
+ * Updates an existing DRAFT offer (salary, currency, start_date, expires_at, template HTML) (FE-02).
+ */
+export async function updateDraftOffer(req: Request, res: Response): Promise<void> {
+  try {
+    const { id } = req.params;
+    const callerUid = req.user?.uid;
+    const callerRole = (req.user?.role || '').toUpperCase();
+
+    if (!callerUid) {
+      res.status(401).json({
+        success: false,
+        error: { message: 'Authentication required', statusCode: 401 },
+      });
+      return;
+    }
+    if (!UUID_REGEX.test(id)) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Invalid offer UUID format', statusCode: 400 },
+      });
+      return;
+    }
+
+    const existingRes = await query(
+      `SELECT o.*, j.company_id AS job_company_id, j.title AS job_title, c.name AS company_name,
+              u.full_name AS candidate_name
+       FROM offer_records o
+       JOIN applications a ON o.application_id = a.id
+       JOIN jobs j ON a.job_id = j.id
+       JOIN companies c ON j.company_id = c.id
+       JOIN candidate_profiles cp ON a.candidate_id = cp.id
+       JOIN users u ON cp.user_id = u.id
+       WHERE o.id = $1
+       LIMIT 1;`,
+      [id]
+    );
+
+    if (existingRes.rows.length === 0) {
+      res.status(404).json({
+        success: false,
+        error: { message: 'Offer record not found', statusCode: 404 },
+      });
+      return;
+    }
+
+    const offerRow = existingRes.rows[0];
+    if (offerRow.status !== 'DRAFT') {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Only DRAFT offers can be edited', statusCode: 400 },
+      });
+      return;
+    }
+
+    if (callerRole !== 'SUPER_ADMIN') {
+      let callerCompanyId = req.user?.companyId;
+      if (!callerCompanyId) {
+        const uRes = await query('SELECT company_id FROM users WHERE firebase_uid = $1 LIMIT 1;', [
+          callerUid,
+        ]);
+        callerCompanyId = uRes.rows[0]?.company_id || null;
+      }
+      if (!callerCompanyId || callerCompanyId !== offerRow.job_company_id) {
+        res.status(403).json({
+          success: false,
+          error: { message: 'Forbidden: Offer belongs to another organization', statusCode: 403 },
+        });
+        return;
+      }
+    }
+
+    const rawSalary = req.body.salary_amount ?? req.body.salaryAmount ?? offerRow.salary_amount;
+    const numericSalary = typeof rawSalary === 'string' ? parseFloat(rawSalary) : Number(rawSalary);
+    if (!Number.isFinite(numericSalary) || numericSalary <= 0) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Salary amount must be a positive number', statusCode: 400 },
+      });
+      return;
+    }
+
+    const currency = String(req.body.currency || offerRow.currency || 'USD').trim().toUpperCase();
+    const startDate = String(req.body.start_date || req.body.startDate || offerRow.start_date).trim();
+    const expiresAt =
+      req.body.expires_at !== undefined
+        ? req.body.expires_at
+        : req.body.expiresAt !== undefined
+        ? req.body.expiresAt
+        : offerRow.expires_at;
+
+    const htmlBody =
+      typeof req.body.offer_letter_html === 'string' && req.body.offer_letter_html.trim().length > 0
+        ? req.body.offer_letter_html
+        : typeof req.body.offerLetterHtml === 'string' && req.body.offerLetterHtml.trim().length > 0
+        ? req.body.offerLetterHtml
+        : await generateOfferLetterHtml({
+            candidateName: offerRow.candidate_name,
+            jobTitle: offerRow.job_title,
+            companyName: offerRow.company_name,
+            salaryAmount: numericSalary,
+            currency,
+            startDate,
+            expiresAt,
+          });
+
+    const updateRes = await query(
+      `UPDATE offer_records
+       SET salary_amount = $1,
+           currency = $2,
+           start_date = $3,
+           expires_at = $4,
+           offer_letter_html = $5,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $6
+       RETURNING *;`,
+      [numericSalary, currency, startDate, expiresAt || null, htmlBody, id]
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Draft offer updated successfully',
+      offer: updateRes.rows[0],
+      data: updateRes.rows[0],
     });
+  } catch (error: any) {
+    sendSanitizedOfferError(res, error, 'Internal server error while updating draft offer');
   }
 }
 
@@ -663,16 +812,8 @@ export async function issueOffer(req: Request, res: Response): Promise<void> {
       offer: formattedOffer,
     });
   } catch (error: any) {
-    if (inTransaction) {
-      await client.query('ROLLBACK');
-    }
-    res.status(error.statusCode || 500).json({
-      success: false,
-      error: {
-        message: error.message || 'Internal server error while issuing offer',
-        statusCode: error.statusCode || 500,
-      },
-    });
+    await safeRollback(client, inTransaction);
+    sendSanitizedOfferError(res, error, 'Internal server error while issuing offer');
   } finally {
     client.release();
   }
@@ -833,13 +974,7 @@ export async function getOfferById(req: Request, res: Response): Promise<void> {
       offer: formattedOffer,
     });
   } catch (error: any) {
-    res.status(error.statusCode || 500).json({
-      success: false,
-      error: {
-        message: error.message || 'Internal server error while retrieving offer',
-        statusCode: error.statusCode || 500,
-      },
-    });
+    sendSanitizedOfferError(res, error, 'Internal server error while retrieving offer');
   }
 }
 
@@ -906,12 +1041,15 @@ export async function listOffers(req: Request, res: Response): Promise<void> {
         const userRes = await query('SELECT company_id FROM users WHERE firebase_uid = $1 LIMIT 1;', [callerUid]);
         adminCompanyId = userRes.rows[0]?.company_id || null;
       }
-      if (adminCompanyId) {
-        sql += ' WHERE j.company_id = $1 ORDER BY o.created_at DESC';
-        params.push(adminCompanyId);
-      } else {
-        sql += ' ORDER BY o.created_at DESC';
+      if (!adminCompanyId) {
+        res.status(403).json({
+          success: false,
+          error: { message: 'Forbidden: ADMIN user has no assigned company', statusCode: 403 },
+        });
+        return;
       }
+      sql += ' WHERE j.company_id = $1 ORDER BY o.created_at DESC';
+      params.push(adminCompanyId);
     } else if (callerRole === 'SUPER_ADMIN') {
       sql += ' ORDER BY o.created_at DESC';
     } else {
@@ -929,13 +1067,7 @@ export async function listOffers(req: Request, res: Response): Promise<void> {
     });
   } catch (error: any) {
     console.error('[OfferController] Error listing offers:', error);
-    res.status(error.statusCode || 500).json({
-      success: false,
-      error: {
-        message: error.message || 'Internal server error while listing offers',
-        statusCode: error.statusCode || 500,
-      },
-    });
+    sendSanitizedOfferError(res, error, 'Internal server error while listing offers');
   }
 }
 
@@ -1163,18 +1295,19 @@ export async function respondToOffer(req: Request, res: Response): Promise<void>
       return;
     }
 
-    // Check expiration timeline
+    // Check expiration timeline (BE-03: commit EXPIRED transition instead of rolling back)
     if (offerRow.status === 'EXPIRED' || (offerRow.expires_at && new Date(offerRow.expires_at).getTime() < Date.now())) {
       if (offerRow.status !== 'EXPIRED') {
-        try {
-          await client.query(
-            `UPDATE offer_records SET status = 'EXPIRED', expired_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $1;`,
-            [id]
-          );
-        } catch {}
+        await client.query(
+          `UPDATE offer_records SET status = 'EXPIRED', expired_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $1;`,
+          [id]
+        );
+        await client.query('COMMIT');
+        inTransaction = false;
+      } else {
+        await safeRollback(client, inTransaction);
+        inTransaction = false;
       }
-      await client.query('ROLLBACK');
-      inTransaction = false;
       res.status(400).json({
         success: false,
         error: { message: 'Cannot respond to offer: This offer has expired. The offer validity period has expired and can no longer be accepted or declined', statusCode: 400 },
@@ -1256,20 +1389,32 @@ export async function respondToOffer(req: Request, res: Response): Promise<void>
       const updatedOfferRes = await client.query(updateOfferSql, [id]);
       const updatedOffer = updatedOfferRes?.rows?.[0] || { id, status: 'ACCEPTED', accepted_at: new Date().toISOString(), responded_at: new Date().toISOString() };
 
-      // 5. Enqueue in-app and email notification event
-      const notificationSubject = `Offer Accepted: ${offerRow.candidate_name} has joined ${offerRow.company_name}!`;
-      const notificationBody = `Great news! ${offerRow.candidate_name} has accepted the employment offer for ${offerRow.job_title}. Onboarding checklist tasks have been generated.`;
-
-      try {
-        await client.query(
-          `INSERT INTO notification_events (recipient_user_id, channel, event_type, subject, content_body, status)
-           VALUES ($1, 'EMAIL', 'OFFER_ACCEPTED', $2, $3, 'PENDING');`,
-          [offerRow.candidate_user_id, notificationSubject, notificationBody]
-        );
-      } catch {}
-
       await client.query('COMMIT');
       inTransaction = false;
+
+      // 5. Dispatch OFFER_ACCEPTED notification to HR creator (not candidate) via sendNotification (BE-03)
+      const notificationSubject = `Offer Accepted: ${offerRow.candidate_name} has joined ${offerRow.company_name}!`;
+      const notificationBody = `Great news! ${offerRow.candidate_name} has accepted the employment offer for ${offerRow.job_title}. Onboarding checklist tasks have been generated.`;
+      const hrRecipientId = offerRow.created_by || offerRow.candidate_user_id;
+
+      try {
+        await sendNotification({
+          recipientUserId: hrRecipientId,
+          companyId: offerRow.job_company_id || null,
+          applicationId: offerRow.application_id,
+          eventType: 'OFFER_ACCEPTED',
+          subject: notificationSubject,
+          contentBody: notificationBody,
+          metadata: {
+            offerId: id,
+            applicationId: offerRow.application_id,
+            companyId: offerRow.job_company_id || null,
+            candidateUserId: offerRow.candidate_user_id,
+          },
+        });
+      } catch (notifyErr) {
+        console.warn('[OfferController] Offer acceptance notification warning:', (notifyErr as Error).message);
+      }
 
       const formattedTasks = (tasksRes?.rows || []).map((t: any) => ({
         id: t.id,
@@ -1317,7 +1462,7 @@ export async function respondToOffer(req: Request, res: Response): Promise<void>
             hiredAt: updatedApp.hired_at,
             hired_at: updatedApp.hired_at,
           },
-          applicationStage: 'OFFERED',
+          applicationStage: updatedApp.current_stage || 'HIRED',
           onboardingTasks: formattedTasks,
         },
       });
@@ -1408,17 +1553,9 @@ export async function respondToOffer(req: Request, res: Response): Promise<void>
       return;
     }
   } catch (error: any) {
-    if (inTransaction) {
-      await client.query('ROLLBACK');
-    }
+    await safeRollback(client, inTransaction);
     console.error('[OfferController] Error responding to offer:', error);
-    res.status(error.statusCode || 500).json({
-      success: false,
-      error: {
-        message: error.message || 'Internal server error while responding to offer',
-        statusCode: error.statusCode || 500,
-      },
-    });
+    sendSanitizedOfferError(res, error, 'Internal server error while responding to offer');
   } finally {
     client.release();
   }

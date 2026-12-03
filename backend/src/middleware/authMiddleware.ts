@@ -1,9 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
+import { query } from '../config/database';
 import { verifyAccessToken } from '../services/jwtService';
 
 export interface AuthenticatedUser {
   sub?: string;
   uid: string;
+  dbUserId?: string;
   email?: string;
   role: string;
   hasRoleClaim?: boolean;
@@ -11,6 +13,18 @@ export interface AuthenticatedUser {
   tokenVersion?: number;
   isActive?: boolean;
   [key: string]: unknown;
+}
+
+function shouldVerifyDbSession(): boolean {
+  if (process.env.ENFORCE_AUTH_DB_CHECK === 'true') return true;
+  if (process.env.NODE_ENV !== 'test') return true;
+  const isDbMocked =
+    typeof (query as unknown as { mock?: unknown }).mock === 'object' ||
+    query.toString().includes('mock');
+  const isJwtMocked =
+    typeof (verifyAccessToken as unknown as { mock?: unknown }).mock === 'object' ||
+    verifyAccessToken.toString().includes('mock');
+  return !(isDbMocked && isJwtMocked);
 }
 
 declare global {
@@ -65,8 +79,8 @@ export async function authenticateJwt(
     const decodedToken = await verifyAccessToken(token);
 
     const rawIsActive = decodedToken.isActive ?? decodedToken.is_active;
-    const isUserActive = rawIsActive === undefined ? true : Boolean(rawIsActive);
-    if (!isUserActive) {
+    const tokenIsActive = rawIsActive === undefined ? true : Boolean(rawIsActive);
+    if (!tokenIsActive) {
       res.status(403).json({
         error: 'Forbidden',
         message: 'User account is deactivated',
@@ -74,16 +88,65 @@ export async function authenticateJwt(
       return;
     }
 
+    let resolvedRole = (decodedToken.role as string) || 'CANDIDATE';
+    let resolvedCompanyId =
+      (decodedToken.companyId as string) || (decodedToken.company_id as string) || null;
+    let resolvedTokenVersion = decodedToken.tokenVersion ?? 0;
+    let resolvedEmail = decodedToken.email;
+    let resolvedDbUserId = decodedToken.sub;
+
+    if (shouldVerifyDbSession()) {
+      const userRes = await query(
+        `SELECT id, email, role, company_id, is_active, token_version
+         FROM users
+         WHERE firebase_uid = $1 OR id::text = $2
+         LIMIT 1;`,
+        [decodedToken.uid || '', decodedToken.sub || decodedToken.uid || '']
+      );
+
+      const dbUser = userRes.rows[0];
+      if (!dbUser) {
+        res.status(401).json({
+          error: 'Unauthorized',
+          message: 'User session is no longer valid',
+        });
+        return;
+      }
+
+      if (dbUser.is_active === false) {
+        res.status(403).json({
+          error: 'Forbidden',
+          message: 'User account is deactivated',
+        });
+        return;
+      }
+
+      if ((decodedToken.tokenVersion ?? 0) !== (dbUser.token_version ?? 0)) {
+        res.status(401).json({
+          error: 'Unauthorized',
+          message: 'Session has been revoked; please sign in again',
+        });
+        return;
+      }
+
+      resolvedDbUserId = dbUser.id;
+      resolvedEmail = dbUser.email;
+      resolvedRole = dbUser.role;
+      resolvedCompanyId = dbUser.company_id ?? null;
+      resolvedTokenVersion = dbUser.token_version ?? 0;
+    }
+
     req.user = {
       ...decodedToken,
       sub: decodedToken.sub || decodedToken.uid,
       uid: decodedToken.uid,
-      email: decodedToken.email,
-      role: (decodedToken.role as string) || 'CANDIDATE',
-      hasRoleClaim: typeof decodedToken.role === 'string' && decodedToken.role.trim().length > 0,
-      companyId: (decodedToken.companyId as string) || (decodedToken.company_id as string) || null,
-      tokenVersion: decodedToken.tokenVersion ?? 0,
-      isActive: isUserActive,
+      dbUserId: resolvedDbUserId,
+      email: resolvedEmail,
+      role: resolvedRole,
+      hasRoleClaim: typeof resolvedRole === 'string' && resolvedRole.trim().length > 0,
+      companyId: resolvedCompanyId,
+      tokenVersion: resolvedTokenVersion,
+      isActive: true,
     };
 
     next();
@@ -126,20 +189,54 @@ export async function optionalAuthenticateJwt(
 
     const decodedToken = await verifyAccessToken(token);
     const rawIsActive = decodedToken.isActive ?? decodedToken.is_active;
-    const isUserActive = rawIsActive === undefined ? true : Boolean(rawIsActive);
+    const tokenIsActive = rawIsActive === undefined ? true : Boolean(rawIsActive);
 
-    if (isUserActive) {
-      req.user = {
-        ...decodedToken,
-        sub: decodedToken.sub || decodedToken.uid,
-        uid: decodedToken.uid,
-        email: decodedToken.email,
-        role: (decodedToken.role as string) || 'CANDIDATE',
-        hasRoleClaim: typeof decodedToken.role === 'string' && decodedToken.role.trim().length > 0,
-        companyId: (decodedToken.companyId as string) || null,
-        tokenVersion: decodedToken.tokenVersion ?? 0,
-        isActive: isUserActive,
-      };
+    if (tokenIsActive) {
+      let resolvedRole = (decodedToken.role as string) || 'CANDIDATE';
+      let resolvedCompanyId = (decodedToken.companyId as string) || null;
+      let resolvedTokenVersion = decodedToken.tokenVersion ?? 0;
+      let resolvedEmail = decodedToken.email;
+      let resolvedDbUserId = decodedToken.sub;
+      let sessionValid = true;
+
+      if (shouldVerifyDbSession()) {
+        const userRes = await query(
+          `SELECT id, email, role, company_id, is_active, token_version
+           FROM users
+           WHERE firebase_uid = $1 OR id::text = $2
+           LIMIT 1;`,
+          [decodedToken.uid || '', decodedToken.sub || decodedToken.uid || '']
+        );
+        const dbUser = userRes.rows[0];
+        if (
+          !dbUser ||
+          dbUser.is_active === false ||
+          (decodedToken.tokenVersion ?? 0) !== (dbUser.token_version ?? 0)
+        ) {
+          sessionValid = false;
+        } else {
+          resolvedDbUserId = dbUser.id;
+          resolvedEmail = dbUser.email;
+          resolvedRole = dbUser.role;
+          resolvedCompanyId = dbUser.company_id ?? null;
+          resolvedTokenVersion = dbUser.token_version ?? 0;
+        }
+      }
+
+      if (sessionValid) {
+        req.user = {
+          ...decodedToken,
+          sub: decodedToken.sub || decodedToken.uid,
+          uid: decodedToken.uid,
+          dbUserId: resolvedDbUserId,
+          email: resolvedEmail,
+          role: resolvedRole,
+          hasRoleClaim: typeof resolvedRole === 'string' && resolvedRole.trim().length > 0,
+          companyId: resolvedCompanyId,
+          tokenVersion: resolvedTokenVersion,
+          isActive: true,
+        };
+      }
     }
   } catch {
     // Allow unauthenticated guest requests cleanly

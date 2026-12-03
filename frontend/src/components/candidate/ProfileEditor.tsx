@@ -211,7 +211,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 sm:p-8 space-y-8 ${className}`}
+      className={`bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-8 ${className}`}
     >
       {/* Header & Status Indicator */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
@@ -223,7 +223,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
         </div>
         <div className="flex items-center gap-2">
           {isDirty && (
-            <span className="px-2.5 py-1 rounded-full text-2xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 animate-pulse">
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 animate-pulse">
               ● Unsaved Changes
             </span>
           )}
@@ -310,7 +310,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
             Professional Summary / Bio *
           </label>
           <span
-            className={`text-2xs font-mono ${
+            className={`text-[10px] font-mono ${
               formData.summary.length > 750 ? 'text-rose-600 font-bold' : 'text-slate-400'
             }`}
           >
@@ -397,7 +397,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
             formData.skills.map((skill) => (
               <span
                 key={skill}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200 shadow-2xs group hover:bg-brand-100 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200 shadow-sm group hover:bg-brand-100 transition-colors"
               >
                 <span>{skill}</span>
                 <button
@@ -415,7 +415,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
 
         {/* Suggested / Popular Skills Quick-Add Pills */}
         <div className="space-y-1.5 pt-1">
-          <span className="text-2xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
             <Sparkles className="w-3 h-3 text-amber-500" />
             Quick-Add Popular Tech Skills:
           </span>
@@ -427,7 +427,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
                 key={popSkill}
                 type="button"
                 onClick={() => addSkill(popSkill)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 transition-colors shadow-2xs"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 transition-colors shadow-sm"
               >
                 <Plus className="w-3 h-3 text-slate-400" />
                 {popSkill}

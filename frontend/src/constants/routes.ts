@@ -12,8 +12,8 @@ export const ROUTES = {
   HR_INTERVIEWS: '/hr/interviews',
   HR_OFFERS: '/hr/offers',
   HR_ANALYTICS: '/hr/analytics',
+  HR_ACTIVITY: '/hr/activity',
   ADMIN: '/admin',
-  SETTINGS: '/settings',
   FORBIDDEN: '/403',
 } as const;
 

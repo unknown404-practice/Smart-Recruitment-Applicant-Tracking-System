@@ -38,19 +38,6 @@ export const CandidateDossierDrawer: React.FC<CandidateDossierDrawerProps> = ({
   onDownloadResume,
   isDownloadingResume = false,
 }) => {
-  if (!isOpen || !application) return null;
-
-  const currentStageDef = PIPELINE_COLUMNS.find((c) => c.id === application.currentStage);
-  const allowedNext = ALLOWED_NEXT_STAGES[application.currentStage] || [];
-  const canAdvance = allowedNext.some((s) => s !== 'REJECTED');
-  const canReject = application.currentStage !== 'REJECTED';
-
-  const formattedAppliedDate = new Date(application.appliedAt).toLocaleDateString(undefined, {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
   // Close on Escape key press (FE-A11Y)
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -79,11 +66,24 @@ export const CandidateDossierDrawer: React.FC<CandidateDossierDrawerProps> = ({
     }
   }, [isOpen, application?.id, setActivityFilters]);
 
+  if (!isOpen || !application) return null;
+
+  const currentStageDef = PIPELINE_COLUMNS.find((c) => c.id === application.currentStage);
+  const allowedNext = ALLOWED_NEXT_STAGES[application.currentStage] || [];
+  const canAdvance = allowedNext.some((s) => s !== 'REJECTED');
+  const canReject = application.currentStage !== 'REJECTED';
+
+  const formattedAppliedDate = new Date(application.appliedAt).toLocaleDateString(undefined, {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 overflow-hidden bg-slate-900/40 backdrop-blur-xs flex justify-end animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 overflow-hidden bg-slate-900/40 backdrop-blur-sm flex justify-end animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -93,7 +93,7 @@ export const CandidateDossierDrawer: React.FC<CandidateDossierDrawerProps> = ({
         {/* Drawer Header */}
         <div className="p-6 border-b border-slate-100 flex items-start justify-between bg-slate-50/70">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-brand-100 text-brand-800 font-bold text-lg flex items-center justify-center border border-brand-200 shadow-xs">
+            <div className="w-12 h-12 rounded-full bg-brand-100 text-brand-800 font-bold text-lg flex items-center justify-center border border-brand-200 shadow-sm">
               {application.candidate.name.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -209,7 +209,7 @@ export const CandidateDossierDrawer: React.FC<CandidateDossierDrawerProps> = ({
                     onDownloadResume?.(application.resumeId!, application.resumeFileName || undefined)
                   }
                   disabled={isDownloadingResume}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 shadow-2xs transition disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 shadow-sm transition disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{isDownloadingResume ? 'Downloading...' : 'Download'}</span>
@@ -326,7 +326,7 @@ export const CandidateDossierDrawer: React.FC<CandidateDossierDrawerProps> = ({
             <button
               type="button"
               onClick={() => onAdvanceClick?.(application)}
-              className="px-4 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-xs transition flex items-center gap-1.5"
+              className="px-4 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition flex items-center gap-1.5"
             >
               <span>Advance Stage</span>
               <ArrowRight className="w-3.5 h-3.5" />

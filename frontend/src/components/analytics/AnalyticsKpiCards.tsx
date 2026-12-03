@@ -26,7 +26,7 @@ export const AnalyticsKpiCards: React.FC<AnalyticsMetricsProps> = ({ metrics, is
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs animate-pulse space-y-3">
+          <div key={i} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm animate-pulse space-y-3">
             <div className="flex justify-between items-center">
               <div className="h-3 w-24 bg-slate-200 rounded" />
               <div className="h-6 w-6 bg-slate-200 rounded-full" />
@@ -100,7 +100,7 @@ export const AnalyticsKpiCards: React.FC<AnalyticsMetricsProps> = ({ metrics, is
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...SPRING_GENTLE, delay: idx * 0.05 }}
-            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-shadow relative group"
+            className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow relative group"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">

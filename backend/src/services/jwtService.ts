@@ -28,17 +28,30 @@ const ACCESS_TTL_SECONDS = parseInt(process.env.JWT_ACCESS_TTL_SECONDS || '3600'
 const REFRESH_TTL_SECONDS = parseInt(process.env.JWT_REFRESH_TTL_SECONDS || '604800', 10); // 7 days
 
 function getJwtSecret(type: JwtTokenType): string {
-  const configured =
-    type === 'access'
-      ? process.env.JWT_SECRET
-      : process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
+  const isStrictEnv =
+    process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test';
 
-  if (configured && configured.trim().length >= 16) {
-    return configured.trim();
+  const accessSecret = process.env.JWT_SECRET?.trim() || '';
+  const refreshSecret = process.env.JWT_REFRESH_SECRET?.trim() || '';
+
+  if (isStrictEnv) {
+    if (accessSecret.length < 32 || refreshSecret.length < 32) {
+      throw new Error(
+        'JWT_SECRET and JWT_REFRESH_SECRET must both be configured with at least 32 characters outside development/test.'
+      );
+    }
+    if (accessSecret === refreshSecret) {
+      throw new Error(
+        'JWT_REFRESH_SECRET must be distinct from JWT_SECRET outside development/test.'
+      );
+    }
+    return type === 'access' ? accessSecret : refreshSecret;
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('JWT_SECRET must be configured with at least 16 characters in production.');
+  const configured =
+    type === 'access' ? accessSecret : refreshSecret || accessSecret;
+  if (configured.length >= 16) {
+    return configured;
   }
 
   return type === 'access' ? DEFAULT_DEV_ACCESS_SECRET : DEFAULT_DEV_REFRESH_SECRET;

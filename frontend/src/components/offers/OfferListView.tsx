@@ -96,7 +96,7 @@ export const OfferListView: React.FC<OfferListViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Search and Filters Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-sm">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -120,7 +120,7 @@ export const OfferListView: React.FC<OfferListViewProps> = ({
               onClick={() => setStatusFilter(st)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                 statusFilter === st
-                  ? 'bg-slate-900 text-white shadow-2xs'
+                  ? 'bg-slate-900 text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
               }`}
             >
@@ -225,7 +225,7 @@ export const OfferListView: React.FC<OfferListViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectPreview(offer)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 transition shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 transition shadow-sm"
                     >
                       <FileCheck className="w-3.5 h-3.5 text-brand-600" />
                       <span>View Letter</span>
@@ -236,7 +236,7 @@ export const OfferListView: React.FC<OfferListViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onSelectEdit(offer)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 transition shadow-2xs"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 transition shadow-sm"
                         >
                           <Edit3 className="w-3.5 h-3.5 text-slate-500" />
                           <span>Edit Draft</span>

@@ -48,68 +48,7 @@ export interface AdminUser {
   last_active?: string;
 }
 
-const FALLBACK_ADMIN_USERS: AdminUser[] = [
-  {
-    id: '7b6ac4e6-f6ab-4dbf-95d4-afb61e8171a8',
-    firebase_uid: 'seed-admin-001',
-    full_name: 'Alex Admin',
-    email: 'admin@ats.local',
-    role: 'ADMIN',
-    is_active: true,
-    created_at: '2026-11-09T09:00:00Z',
-    last_active: 'Just now',
-  },
-  {
-    id: '3602a4dc-d99b-4d40-93d4-9e367a7b6ad3',
-    firebase_uid: 'seed-hr-001',
-    full_name: 'Helen Recruiter',
-    email: 'hr@ats.local',
-    role: 'HR',
-    is_active: true,
-    created_at: '2026-11-09T09:30:00Z',
-    last_active: '15 mins ago',
-  },
-  {
-    id: '5f374c07-7ea4-446b-ac08-3623a1bc5b87',
-    firebase_uid: 'seed-candidate-001',
-    full_name: 'Charlie Candidate',
-    email: 'candidate@ats.local',
-    role: 'CANDIDATE',
-    is_active: true,
-    created_at: '2026-11-10T08:45:00Z',
-    last_active: '3 hours ago',
-  },
-  {
-    id: '500be0f8-a9f6-47dd-bdde-6a7d5ec4ade5',
-    firebase_uid: 'seed-cand-006',
-    full_name: 'Olivia Wang',
-    email: 'olivia.wang@example.com',
-    role: 'CANDIDATE',
-    is_active: true,
-    created_at: '2026-11-10T10:10:00Z',
-    last_active: '1 hour ago',
-  },
-  {
-    id: '8ad275e5-670e-414d-9c27-e82017954617',
-    firebase_uid: 'seed-cand-001',
-    full_name: 'Charlie Chen',
-    email: 'charlie.chen@example.com',
-    role: 'CANDIDATE',
-    is_active: true,
-    created_at: '2026-11-10T11:00:00Z',
-    last_active: '4 hours ago',
-  },
-  {
-    id: '467b00b7-15a4-41e2-9a41-7dd07d80a5c1',
-    firebase_uid: 'seed-cand-002',
-    full_name: 'Maya Patel',
-    email: 'maya.patel@example.com',
-    role: 'CANDIDATE',
-    is_active: true,
-    created_at: '2026-11-10T12:00:00Z',
-    last_active: '2 days ago',
-  },
-];
+const FALLBACK_ADMIN_USERS: AdminUser[] = [];
 
 export interface CompanySettings {
   id?: string;
@@ -215,7 +154,12 @@ export const AdminPage: React.FC = () => {
     try {
       const res = await apiClient.get('/admin/users');
       if (res.data && Array.isArray(res.data.users)) {
-        setUsers(res.data.users);
+        setUsers(
+          res.data.users.map((u: any) => ({
+            ...u,
+            last_active: u.last_active || (u.last_login_at ? new Date(u.last_login_at).toLocaleDateString() : 'Never'),
+          }))
+        );
       }
     } catch (err: any) {
       const msg = err.response?.data?.error?.message || err.message || 'Failed to retrieve registered users';
@@ -566,7 +510,7 @@ export const AdminPage: React.FC = () => {
       {/* ------------------------------------------------------------------- */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Users */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Users</p>
             <p className="text-2xl font-bold text-slate-900">{stats.total}</p>
@@ -582,7 +526,7 @@ export const AdminPage: React.FC = () => {
         </div>
 
         {/* Active Accounts */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Active Rate</p>
             <p className="text-2xl font-bold text-slate-900">{stats.activePct}%</p>
@@ -596,7 +540,7 @@ export const AdminPage: React.FC = () => {
         </div>
 
         {/* Company Workspace */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Workspace Entity</p>
             <p className="text-base font-bold text-slate-900 truncate max-w-[150px]">{company.name}</p>
@@ -608,7 +552,7 @@ export const AdminPage: React.FC = () => {
         </div>
 
         {/* Security & RBAC Status */}
-        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Security State</p>
             <p className="text-base font-bold text-slate-900">ACID RBAC</p>
@@ -623,7 +567,7 @@ export const AdminPage: React.FC = () => {
       {/* ------------------------------------------------------------------- */}
       {/* Admin Dashboard Tab Navigator                                      */}
       {/* ------------------------------------------------------------------- */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-2 shadow-xs">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-2 shadow-sm">
         <nav className="flex space-x-1 sm:space-x-3 overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab('activity')}
@@ -635,7 +579,7 @@ export const AdminPage: React.FC = () => {
           >
             <History className="w-4 h-4 text-brand-600" />
             <span>Activity Feed</span>
-            <span className="px-2 py-0.5 rounded-full text-2xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
               Live Feed
             </span>
             {activeTab === 'activity' && (
@@ -657,7 +601,7 @@ export const AdminPage: React.FC = () => {
           >
             <Users className="w-4 h-4 text-purple-600" />
             <span>User Accounts & RBAC</span>
-            <span className="px-2 py-0.5 rounded-full text-2xs font-semibold bg-slate-100 text-slate-700">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
               {users.length}
             </span>
             {activeTab === 'users' && (
@@ -752,7 +696,7 @@ export const AdminPage: React.FC = () => {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={SPRING_GENTLE}
-        className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden"
+        className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"
       >
         {/* Table Header & Search/Filters */}
         <div className="p-5 sm:p-6 border-b border-slate-100 space-y-4">
@@ -899,7 +843,7 @@ export const AdminPage: React.FC = () => {
                     {/* User Column */}
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-sm">
                           {user.full_name
                             .split(' ')
                             .map((n) => n[0])
@@ -989,7 +933,7 @@ export const AdminPage: React.FC = () => {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={SPRING_GENTLE}
-        className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 sm:p-8"
+        className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-8"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
           <div className="flex items-start gap-4">
@@ -1136,7 +1080,7 @@ export const AdminPage: React.FC = () => {
                 </div>
 
                 {/* Simulated Portal Header */}
-                <div className="bg-white rounded-lg p-4 border border-slate-200 shadow-xs space-y-3">
+                <div className="bg-white rounded-lg p-4 border border-slate-200 shadow-sm space-y-3">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
                       {companyForm.logo_url ? (

@@ -50,12 +50,12 @@ export const PipelineCard: React.FC<PipelineCardProps> = ({
           onViewDetails?.(application);
         }
       }}
-      className={`group relative bg-white rounded-xl p-3.5 border transition shadow-2xs focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none ${
+      className={`group relative bg-white rounded-xl p-3.5 border transition shadow-sm focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none ${
         isUpdating
           ? 'opacity-60 border-brand-300 pointer-events-none'
           : isTerminal
           ? 'border-slate-200/80 hover:border-slate-300'
-          : 'border-slate-200 hover:border-brand-300 hover:shadow-xs cursor-grab active:cursor-grabbing'
+          : 'border-slate-200 hover:border-brand-300 hover:shadow-sm cursor-grab active:cursor-grabbing'
       }`}
     >
       {/* Top Header: Candidate Name + Score */}

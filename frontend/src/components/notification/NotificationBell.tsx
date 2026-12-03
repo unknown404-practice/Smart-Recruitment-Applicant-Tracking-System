@@ -64,7 +64,7 @@ export const NotificationBell: React.FC = () => {
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-purple-600 px-1 text-[10px] font-bold text-white shadow-xs">
+          <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-purple-600 px-1 text-[10px] font-bold text-white shadow-sm">
             {unreadCount > 9 ? '9+' : unreadCount}
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-purple-400 opacity-75" />
           </span>
@@ -116,7 +116,7 @@ export const NotificationBell: React.FC = () => {
                     !item.isRead ? 'bg-purple-50/40' : ''
                   }`}
                 >
-                  <div className="p-2 rounded-xl bg-white border border-slate-200 shadow-2xs shrink-0 mt-0.5">
+                  <div className="p-2 rounded-xl bg-white border border-slate-200 shadow-sm shrink-0 mt-0.5">
                     {getEventIcon(item.eventType)}
                   </div>
 

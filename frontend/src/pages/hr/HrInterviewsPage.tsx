@@ -57,6 +57,7 @@ export const HrInterviewsPage: React.FC = () => {
       interviewerId: item.interviewer?.id || item.interviewerId || item.interviewer_id || undefined,
       interviewerEmail: item.interviewer?.email,
       notes: item.description || '',
+      scorecardCount: Number((item as any).scorecardCount ?? (item as any).scorecard_count ?? 0),
     }));
     setInterviews(liveEvents);
   }, [apiInterviews]);
@@ -79,7 +80,7 @@ export const HrInterviewsPage: React.FC = () => {
     const scheduled = interviews.filter((i) => i.status === 'SCHEDULED' || i.status === 'RESCHEDULED').length;
     const completed = interviews.filter((i) => i.status === 'COMPLETED').length;
     const pendingScorecard = interviews.filter(
-      (i) => i.status === 'COMPLETED' && !i.scorecard
+      (i) => i.status === 'COMPLETED' && !i.scorecard && (i.scorecardCount ?? 0) === 0
     ).length;
 
     return { total, scheduled, completed, pendingScorecard };
@@ -209,7 +210,7 @@ export const HrInterviewsPage: React.FC = () => {
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Calendar / List View Toggle */}
           <div
-            className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 shadow-2xs"
+            className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 shadow-sm"
             role="group"
             aria-label="Interview layout view selector"
           >
@@ -221,7 +222,7 @@ export const HrInterviewsPage: React.FC = () => {
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 layoutView === 'calendar'
-                  ? 'bg-white text-purple-700 shadow-xs'
+                  ? 'bg-white text-purple-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
               aria-pressed={layoutView === 'calendar'}
@@ -238,7 +239,7 @@ export const HrInterviewsPage: React.FC = () => {
               }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 layoutView === 'list'
-                  ? 'bg-white text-purple-700 shadow-xs'
+                  ? 'bg-white text-purple-700 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
               aria-pressed={layoutView === 'list'}
@@ -262,7 +263,7 @@ export const HrInterviewsPage: React.FC = () => {
 
       {/* KPI Overview Metrics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
           <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             Total Rounds
           </p>
@@ -272,7 +273,7 @@ export const HrInterviewsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
           <p className="text-[11px] font-semibold text-purple-600 uppercase tracking-wider">
             Upcoming & Confirmed
           </p>
@@ -282,7 +283,7 @@ export const HrInterviewsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
           <p className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider">
             Completed Rounds
           </p>
@@ -292,7 +293,7 @@ export const HrInterviewsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
           <p className="text-[11px] font-semibold text-amber-600 uppercase tracking-wider">
             Pending Scorecards
           </p>

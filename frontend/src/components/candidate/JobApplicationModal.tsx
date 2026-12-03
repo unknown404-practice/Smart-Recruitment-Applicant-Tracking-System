@@ -423,7 +423,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
 
           {/* Submission Summary Card */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 text-xs">
-            <h5 className="font-bold text-slate-800 uppercase tracking-wider text-2xs">
+            <h5 className="font-bold text-slate-800 uppercase tracking-wider text-[10px]">
               Application Summary
             </h5>
 
@@ -459,7 +459,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                     {submittedDetails.resumeFileName}
                   </span>
                 </div>
-                <span className="text-2xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
                   ATS {submittedDetails.atsScore}% Match
                 </span>
               </div>
@@ -468,7 +468,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
             {submittedDetails.coverNotes && (
               <div className="space-y-1.5 pt-1">
                 <span className="text-slate-400 font-medium">Cover Note:</span>
-                <div className="p-3 bg-slate-50 rounded-lg text-slate-700 text-2xs italic leading-relaxed border border-slate-200/60 line-clamp-3">
+                <div className="p-3 bg-slate-50 rounded-lg text-slate-700 text-[10px] italic leading-relaxed border border-slate-200/60 line-clamp-3">
                   "{submittedDetails.coverNotes}"
                 </div>
               </div>
@@ -527,7 +527,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
               )}
             </div>
 
-            <div className="font-bold text-slate-900 bg-white px-2.5 py-1 rounded-md border border-slate-200 shadow-2xs">
+            <div className="font-bold text-slate-900 bg-white px-2.5 py-1 rounded-md border border-slate-200 shadow-sm">
               {formatSalary(job.salary_min, job.salary_max)}
             </div>
           </div>
@@ -550,7 +550,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                 <User className="w-3.5 h-3.5 text-brand-600" />
                 1. Candidate Information
               </h4>
-              <span className="text-2xs text-slate-400">Pre-filled from your profile</span>
+              <span className="text-[10px] text-slate-400">Pre-filled from your profile</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -594,7 +594,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                 <FileText className="w-3.5 h-3.5 text-brand-600" />
                 2. Resume Review & Attachment
               </h4>
-              <span className="text-2xs font-semibold text-emerald-600 flex items-center gap-1">
+              <span className="text-[10px] font-semibold text-emerald-600 flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Verified for ATS Screening
               </span>
@@ -606,7 +606,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                 Loading your active profile resume...
               </div>
             ) : selectedResume ? (
-              <div className="p-4 rounded-xl border border-slate-200 bg-white hover:border-brand-200 transition space-y-3 shadow-2xs">
+              <div className="p-4 rounded-xl border border-slate-200 bg-white hover:border-brand-200 transition space-y-3 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
@@ -616,7 +616,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                       <p className="font-bold text-slate-900 text-sm truncate max-w-[260px] sm:max-w-md">
                         {selectedResume.fileName}
                       </p>
-                      <div className="flex items-center gap-2 text-2xs text-slate-500 mt-0.5">
+                      <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5">
                         <span>{formatBytes(selectedResume.fileSize)}</span>
                         <span>•</span>
                         <span>
@@ -663,7 +663,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                 {/* Progress bar when resume is uploading */}
                 {isUploadingTailoredResume && (
                   <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                    <div className="flex justify-between text-2xs text-slate-600">
+                    <div className="flex justify-between text-[10px] text-slate-600">
                       <span>Uploading & verifying resume with SHA-256...</span>
                       <span className="font-mono font-bold">{tailoredResumeUploadProgress}%</span>
                     </div>
@@ -677,7 +677,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                 )}
 
                 {tailoredResumeError && (
-                  <p className="text-2xs text-rose-600 font-medium">{tailoredResumeError}</p>
+                  <p className="text-[10px] text-rose-600 font-medium">{tailoredResumeError}</p>
                 )}
               </div>
             ) : (
@@ -686,13 +686,13 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                 <UploadCloud className="w-8 h-8 text-slate-400 mx-auto" />
                 <div>
                   <p className="text-xs font-bold text-slate-800">No active resume found</p>
-                  <p className="text-2xs text-slate-500 mt-0.5">
+                  <p className="text-[10px] text-slate-500 mt-0.5">
                     Upload your resume in PDF or DOCX format (Max 5MB) to proceed with your application.
                   </p>
                 </div>
                 {isUploadingTailoredResume && (
                   <div className="max-w-xs mx-auto space-y-1.5">
-                    <div className="flex justify-between text-2xs text-slate-600">
+                    <div className="flex justify-between text-[10px] text-slate-600">
                       <span>Uploading resume...</span>
                       <span className="font-mono font-bold">{tailoredResumeUploadProgress}%</span>
                     </div>
@@ -705,7 +705,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                   </div>
                 )}
                 {tailoredResumeError && (
-                  <p className="text-2xs text-rose-600 font-medium">{tailoredResumeError}</p>
+                  <p className="text-[10px] text-rose-600 font-medium">{tailoredResumeError}</p>
                 )}
                 <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-xs font-semibold rounded-lg hover:bg-brand-700 transition">
                   <UploadCloud className="w-4 h-4" />
@@ -729,7 +729,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                 <FileCheck2 className="w-3.5 h-3.5 text-brand-600" />
                 3. Cover Notes / Message to Hiring Team
               </label>
-              <span className="text-2xs text-slate-400 font-mono">
+              <span className="text-[10px] text-slate-400 font-mono">
                 {coverNotes.length} / 1500 chars
               </span>
             </div>
@@ -746,7 +746,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
 
             {/* Quick Inspiration Snippets */}
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-2xs font-semibold text-slate-400">Quick Prompts:</span>
+              <span className="text-[10px] font-semibold text-slate-400">Quick Prompts:</span>
               <button
                 type="button"
                 onClick={() =>
@@ -754,7 +754,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                     'I have extensive hands-on experience architecting scalable React & Node.js web applications, focusing on clean modular components and robust state management.'
                   )
                 }
-                className="text-2xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-md transition"
+                className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-md transition"
               >
                 + Full Stack Background
               </button>
@@ -765,7 +765,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
                     'I am excited by your engineering challenges and would love to bring my expertise in performance optimization and responsive interface engineering to your team.'
                   )
                 }
-                className="text-2xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-md transition"
+                className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-md transition"
               >
                 + Value Proposition
               </button>
@@ -780,7 +780,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="block text-2xs font-semibold text-slate-700 mb-1">
+                <label className="block text-[10px] font-semibold text-slate-700 mb-1">
                   Earliest Start Date / Availability
                 </label>
                 <select
@@ -796,7 +796,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
               </div>
 
               <div>
-                <label className="block text-2xs font-semibold text-slate-700 mb-1">
+                <label className="block text-[10px] font-semibold text-slate-700 mb-1">
                   Work Arrangement Preference
                 </label>
                 <select
@@ -812,7 +812,7 @@ const handleSubmitApplication = async (e: React.FormEvent) => {
             </div>
 
             {/* Certification Checkbox */}
-            <label className="flex items-start gap-2.5 pt-2 cursor-pointer text-2xs text-slate-600">
+            <label className="flex items-start gap-2.5 pt-2 cursor-pointer text-[10px] text-slate-600">
               <input
                 type="checkbox"
                 checked={agreedToTerms}

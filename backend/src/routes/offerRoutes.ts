@@ -3,6 +3,7 @@ import { authenticateJwt, requireRole } from '../middleware/authMiddleware';
 import { validateRequest } from '../middleware/validateRequest';
 import {
   createDraftOffer,
+  updateDraftOffer,
   issueOffer,
   getOfferById,
   listOffers,
@@ -32,6 +33,18 @@ router.post(
   requireRole(['ADMIN', 'SUPER_ADMIN', 'HR']),
   validateRequest({ body: createOfferSchema }),
   createDraftOffer
+);
+
+router.patch(
+  '/:id',
+  requireRole(['ADMIN', 'SUPER_ADMIN', 'HR']),
+  updateDraftOffer
+);
+
+router.put(
+  '/:id',
+  requireRole(['ADMIN', 'SUPER_ADMIN', 'HR']),
+  updateDraftOffer
 );
 
 /**

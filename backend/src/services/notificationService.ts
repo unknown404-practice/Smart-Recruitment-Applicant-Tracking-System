@@ -1,3 +1,4 @@
+import nodemailer from 'nodemailer';
 import { query } from '../config/database';
 import {
   getEmailConfig,
@@ -9,6 +10,8 @@ import {
 export interface SendNotificationOptions {
   recipientUserId: string;
   recipientEmail?: string;
+  companyId?: string | null;
+  applicationId?: string | null;
   eventType: string;
   subject: string;
   contentBody: string;
@@ -87,15 +90,35 @@ async function dispatchWithRetry(
         };
       }
 
-      // In LIVE_SMTP without custom handler, if credentials missing or connection fails, throw
+      // Real SMTP transport via nodemailer in LIVE_SMTP mode (BE-01)
       if (!config.smtp.host || config.smtp.host === 'localhost') {
         throw new Error('SMTP transport not configured for host: ' + config.smtp.host);
       }
+      if (!config.smtp.user || !config.smtp.pass) {
+        throw new Error('SMTP credentials (SMTP_USER / SMTP_PASS) are required in LIVE_SMTP mode.');
+      }
 
-      const liveMessageId = `smtp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      const transporter = nodemailer.createTransport({
+        host: config.smtp.host,
+        port: config.smtp.port,
+        secure: config.smtp.secure,
+        auth: {
+          user: config.smtp.user,
+          pass: config.smtp.pass,
+        },
+      });
+
+      const info = await transporter.sendMail({
+        from: config.from,
+        to: payload.to,
+        subject: payload.subject,
+        html: payload.html,
+        text: payload.text,
+      });
+
       return {
         success: true,
-        messageId: liveMessageId,
+        messageId: info.messageId || `smtp-${Date.now()}`,
         mode: 'LIVE_SMTP',
         attempts,
         timestamp: new Date().toISOString(),
@@ -128,27 +151,34 @@ export async function sendNotification(
   options: SendNotificationOptions
 ): Promise<NotificationLogRecord> {
   let recipientEmail = options.recipientEmail;
+  let resolvedCompanyId = options.companyId ?? options.metadata?.companyId ?? null;
+  const resolvedApplicationId = options.applicationId ?? options.metadata?.applicationId ?? null;
 
-  // Resolve recipient email from database if not explicitly provided
+  // Resolve recipient email / company from database if not explicitly provided
   if (!recipientEmail) {
     try {
       const userRes = await query(
-        `SELECT email FROM users WHERE id = $1 LIMIT 1;`,
+        `SELECT email, company_id FROM users WHERE id = $1 LIMIT 1;`,
         [options.recipientUserId]
       );
       if (userRes.rows.length > 0) {
         recipientEmail = userRes.rows[0].email;
+        if (!resolvedCompanyId && userRes.rows[0].company_id) {
+          resolvedCompanyId = userRes.rows[0].company_id;
+        }
       }
     } catch {
-      // Fallback
+      // Handled below if email remains unresolved
     }
   }
 
-  const effectiveEmail = recipientEmail || 'candidate@ats.internal';
+  if (!recipientEmail || !recipientEmail.includes('@')) {
+    throw new Error('Recipient email could not be resolved for notification delivery');
+  }
 
   // 1. Dispatch transport
   const dispatchResult = await dispatchWithRetry({
-    to: effectiveEmail,
+    to: recipientEmail,
     subject: options.subject,
     html: options.contentBody,
     text: options.contentBody.replace(/<[^>]*>/g, '').trim(),
@@ -173,8 +203,10 @@ export async function sendNotification(
       retry_count,
       sent_at,
       metadata,
+      company_id,
+      application_id,
       is_read
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, FALSE)
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, FALSE)
     RETURNING *;
   `;
 
@@ -189,6 +221,8 @@ export async function sendNotification(
     retryCount,
     sentAt,
     JSON.stringify(options.metadata || {}),
+    resolvedCompanyId,
+    resolvedApplicationId,
   ]);
 
   return dbRes.rows[0];
@@ -252,22 +286,35 @@ export async function markAllNotificationsRead(userId: string): Promise<number> 
  */
 export async function getNotificationDeliveryLogs(filter?: {
   status?: string;
+  companyId?: string | null;
   limit?: number;
   offset?: number;
 }): Promise<{ logs: NotificationLogRecord[]; total: number }> {
-  const limit = filter?.limit || 50;
-  const offset = filter?.offset || 0;
+  const limit = Math.min(Math.max(filter?.limit || 50, 1), 200);
+  const offset = Math.max(filter?.offset || 0, 0);
   const status = filter?.status;
+  const companyId = filter?.companyId || null;
 
-  const whereClause = status ? `WHERE n.status = $1` : ``;
-  const params: any[] = status ? [status, limit, offset] : [limit, offset];
-  const limitIndex = status ? '$2' : '$1';
-  const offsetIndex = status ? '$3' : '$2';
+  const conditions: string[] = [];
+  const baseParams: any[] = [];
 
+  if (status) {
+    baseParams.push(status);
+    conditions.push(`n.status = $${baseParams.length}`);
+  }
+  if (companyId) {
+    baseParams.push(companyId);
+    conditions.push(`n.company_id = $${baseParams.length}`);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
   const countSql = `SELECT COUNT(*) AS total FROM notification_events n ${whereClause};`;
-  const countParams = status ? [status] : [];
-  const countRes = await query(countSql, countParams);
+  const countRes = await query(countSql, baseParams);
   const total = parseInt(countRes.rows[0]?.total || '0', 10);
+
+  const logsParams = [...baseParams, limit, offset];
+  const limitIndex = `$${baseParams.length + 1}`;
+  const offsetIndex = `$${baseParams.length + 2}`;
 
   const logsSql = `
     SELECT 
@@ -281,7 +328,7 @@ export async function getNotificationDeliveryLogs(filter?: {
     LIMIT ${limitIndex} OFFSET ${offsetIndex};
   `;
 
-  const logsRes = await query(logsSql, params);
+  const logsRes = await query(logsSql, logsParams);
   return {
     logs: logsRes.rows,
     total,

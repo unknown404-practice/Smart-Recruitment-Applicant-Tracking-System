@@ -213,3 +213,10 @@ Retrieves or updates corporate workspace configuration (name, domain, logo, and 
 - **`POST /api/applications`:** Submit candidate application with resume attachment.
 - **`PATCH /api/applications/:id/stage`:** Controlled Kanban stage transitions with audit notes.
 - **`GET /api/resumes/:id/download`:** Streaming resume download with ownership validation.
+
+## Hardened Endpoints (v1.1)
+
+- `POST /api/auth/accept-invite` — Accepts a single-use SHA-256 invite token, sets password, and activates the invited user account.
+- `POST /api/auth/reset-password` — Consumes a single-use SHA-256 password reset token, updates password hash, and increments `token_version`.
+- `PATCH /api/offers/:id` (and `PUT /api/offers/:id`) — Updates compensation, currency, start date, or expiry on a `DRAFT` offer within the same tenant.
+- `DELETE /api/applications/:id/withdraw` (and `POST /api/applications/:id/withdraw`) — Allows the owning candidate to withdraw a non-terminal application (`WITHDRAWN` stage).

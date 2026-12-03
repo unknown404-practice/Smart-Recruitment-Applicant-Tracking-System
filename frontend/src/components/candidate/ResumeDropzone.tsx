@@ -32,7 +32,6 @@ export const ResumeDropzone: React.FC<ResumeDropzoneProps> = ({
   const ALLOWED_MIME_TYPES = [
     'application/pdf',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/msword',
   ];
 
   // Validate file against size (< 5 MB) and format (PDF / DOCX only)
@@ -219,15 +218,15 @@ export const ResumeDropzone: React.FC<ResumeDropzoneProps> = ({
 
             {/* Badges / Guideline Pills */}
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700 shadow-2xs">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700 shadow-sm">
                 <FileText className="w-3.5 h-3.5 text-rose-500" />
                 PDF (.pdf)
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700 shadow-2xs">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700 shadow-sm">
                 <FileText className="w-3.5 h-3.5 text-blue-500" />
                 Word (.docx)
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700 shadow-2xs">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700 shadow-sm">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                 Max Size: &lt; 5 MB
               </span>

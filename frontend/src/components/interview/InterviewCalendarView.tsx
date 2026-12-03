@@ -10,6 +10,12 @@ import {
 } from 'lucide-react';
 import { InterviewEvent } from './InterviewTypes';
 import { Button } from '../ui/Button';
+import { toSafeHttpUrl } from '../../utils/url';
+
+const getLocalTodayStr = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
 
 export interface InterviewCalendarViewProps {
   interviews: InterviewEvent[];
@@ -24,9 +30,8 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
   onScheduleSlot,
   className = '',
 }) => {
-  // Current calendar view month/year (defaults to November 2026 as per workspace timeline)
-  const [currentDate, setCurrentDate] = useState<Date>(new Date(2026, 10, 14));
-  const [selectedDateStr, setSelectedDateStr] = useState<string>('2026-11-14');
+  const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(() => getLocalTodayStr());
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -46,9 +51,9 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
   };
 
   const handleToday = () => {
-    const today = new Date(2026, 10, 14);
+    const today = new Date();
     setCurrentDate(today);
-    setSelectedDateStr('2026-11-14');
+    setSelectedDateStr(getLocalTodayStr());
   };
 
   // Group interviews by date string "YYYY-MM-DD"
@@ -89,9 +94,10 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
     }
 
     // Current month days
+    const todayStr = getLocalTodayStr();
     for (let d = 1; d <= daysInMonth; d++) {
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const isToday = dateStr === '2026-11-14';
+      const isToday = dateStr === todayStr;
       cells.push({ day: d, dateStr, isCurrentMonth: true, isToday });
     }
 
@@ -113,7 +119,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
   return (
     <div className={`space-y-6 ${className}`}>
       {/* Calendar Navigation Header */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
             <CalendarIcon className="w-5 h-5" />
@@ -136,7 +142,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
           >
             Today
           </button>
-          <div className="flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-2xs">
+          <div className="flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-sm">
             <button
               type="button"
               onClick={handlePrevMonth}
@@ -158,7 +164,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
       </div>
 
       {/* Monthly Calendar Grid */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden overflow-x-auto">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden overflow-x-auto">
         <div className="min-w-[640px] md:min-w-0">
           {/* Days of Week Header */}
           <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70 text-center text-xs font-bold text-slate-600 py-3">
@@ -207,7 +213,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                   <span
                     className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center ${
                       cell.isToday
-                        ? 'bg-purple-600 text-white shadow-xs'
+                        ? 'bg-purple-600 text-white shadow-sm'
                         : isSelected
                         ? 'font-extrabold text-purple-700'
                         : 'text-slate-700'
@@ -217,7 +223,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                   </span>
 
                   {dayEvents.length > 0 && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-800">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-800">
                       {dayEvents.length}
                     </span>
                   )}
@@ -253,7 +259,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
       </div>
 
       {/* Selected Day Agenda Drawer / Detail Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -291,7 +297,7 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
               <div
                 key={ev.id}
                 onClick={() => onSelectInterview?.(ev)}
-                className="p-4 rounded-xl border border-slate-200/90 bg-slate-50/40 hover:bg-slate-50 hover:border-purple-300 transition cursor-pointer space-y-3 shadow-2xs"
+                className="p-4 rounded-xl border border-slate-200/90 bg-slate-50/40 hover:bg-slate-50 hover:border-purple-300 transition cursor-pointer space-y-3 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -330,16 +336,26 @@ export const InterviewCalendarView: React.FC<InterviewCalendarViewProps> = ({
                 </div>
 
                 <div className="pt-2 flex items-center justify-between gap-2">
-                  <a
-                    href={ev.locationOrLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-lg shadow-2xs transition"
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    Join Video Call
-                  </a>
+                  {(() => {
+                    const safeUrl = toSafeHttpUrl(ev.locationOrLink);
+                    return safeUrl ? (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        Join Video Call
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-500 text-xs font-medium rounded-lg">
+                        <Video className="w-3.5 h-3.5" />
+                        {ev.locationOrLink || 'Link pending'}
+                      </span>
+                    );
+                  })()}
 
                   <Button
                     variant="ghost"

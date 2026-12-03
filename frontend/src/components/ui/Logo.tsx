@@ -82,7 +82,7 @@ export const Logo: React.FC<LogoProps> = ({
         <img
           src={getSrc()}
           alt={alt}
-          className={`${currentSizeClass} object-contain rounded-xl shadow-xs transition hover:scale-105`}
+          className={`${currentSizeClass} object-contain rounded-xl shadow-sm transition hover:scale-105`}
           onError={() => setImgError(true)}
         />
         {showBadge && (

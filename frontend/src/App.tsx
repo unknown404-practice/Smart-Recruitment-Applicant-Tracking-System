@@ -57,6 +57,7 @@ export const App: React.FC = () => {
                   <Route path={ROUTES.HR_INTERVIEWS} element={<HrInterviewsPage />} />
                   <Route path={ROUTES.HR_OFFERS} element={<HrOffersPage />} />
                   <Route path={ROUTES.HR_ANALYTICS} element={<HrAnalyticsPage />} />
+                  <Route path={ROUTES.HR_ACTIVITY} element={<AdminPage />} />
                 </Route>
 
                 {/* Admin Security Routes (ADMIN only) */}

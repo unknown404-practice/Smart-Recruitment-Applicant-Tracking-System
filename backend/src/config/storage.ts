@@ -64,10 +64,11 @@ export function getSafeStoragePath(filename: string): string {
   }
 
   const baseDir = path.resolve(storageConfig.uploadDir);
+  const basePrefix = baseDir.endsWith(path.sep) ? baseDir : `${baseDir}${path.sep}`;
   const resolved = path.resolve(baseDir, basename);
 
   // Guard against traversal outside upload directory
-  if (!resolved.startsWith(baseDir)) {
+  if (!resolved.startsWith(basePrefix)) {
     throw new Error('Directory traversal attempt detected');
   }
 

@@ -11,6 +11,7 @@ import { InterviewEvent, InterviewStatus } from './InterviewTypes';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Pagination } from '../ui/Pagination';
+import { toSafeHttpUrl } from '../../utils/url';
 
 export interface InterviewListViewProps {
   interviews: InterviewEvent[];
@@ -105,7 +106,7 @@ export const InterviewListView: React.FC<InterviewListViewProps> = ({
   return (
     <div className={`space-y-4 ${className}`}>
       {/* Controls Bar: Search & Status Filters */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
           {/* Search Input */}
           <div className="relative flex-1 max-w-md">
@@ -179,7 +180,7 @@ export const InterviewListView: React.FC<InterviewListViewProps> = ({
 
       {/* List Content */}
       {filteredInterviews.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-12 text-center space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-12 text-center space-y-4">
           <div className="w-14 h-14 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto border border-purple-200">
             <Calendar className="w-7 h-7" />
           </div>
@@ -223,7 +224,7 @@ export const InterviewListView: React.FC<InterviewListViewProps> = ({
             <div
               key={item.id}
               onClick={() => onSelectInterview?.(item)}
-              className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs hover:border-purple-300 hover:shadow-md transition cursor-pointer space-y-4"
+              className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm hover:border-purple-300 hover:shadow-md transition cursor-pointer space-y-4"
             >
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div className="space-y-1">
@@ -243,16 +244,21 @@ export const InterviewListView: React.FC<InterviewListViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 self-start">
-                  <a
-                    href={item.locationOrLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-xs transition"
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    <span>Join Meeting</span>
-                  </a>
+                  {(() => {
+                    const safeUrl = toSafeHttpUrl(item.locationOrLink);
+                    return safeUrl ? (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-sm transition"
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        <span>Join Meeting</span>
+                      </a>
+                    ) : null;
+                  })()}
 
                   {onOpenScorecard && (
                     <Button
@@ -274,7 +280,7 @@ export const InterviewListView: React.FC<InterviewListViewProps> = ({
               <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-600">
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px] flex items-center justify-center">
-                    {item.interviewer
+                    {(item.interviewer || 'TBD')
                       .split(' ')
                       .filter(Boolean)
                       .slice(0, 2)

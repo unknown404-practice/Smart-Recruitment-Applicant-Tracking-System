@@ -72,7 +72,7 @@ describe('Auth Routes — Native JWT Authentication & RBAC (/api/auth)', () => {
       expect(res.body.user.password_hash).toBeUndefined();
     });
 
-    it('should register a new HR user when role HR is requested', async () => {
+    it('SEC-01: should downgrade public HR/companyId self-registration to CANDIDATE with null companyId', async () => {
       mockQuery
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({
@@ -82,7 +82,7 @@ describe('Auth Routes — Native JWT Authentication & RBAC (/api/auth)', () => {
               firebase_uid: 'jwt_hr_1',
               email: 'hr.recruiter@example.com',
               full_name: 'Hannah Recruiter',
-              role: 'HR',
+              role: 'CANDIDATE',
               company_id: null,
               avatar_url: null,
               is_active: true,
@@ -96,12 +96,14 @@ describe('Auth Routes — Native JWT Authentication & RBAC (/api/auth)', () => {
         password: 'HrPassword123!',
         fullName: 'Hannah Recruiter',
         role: 'HR',
+        companyId: 'a0000000-0000-0000-0000-000000000001',
       });
 
       expect(res.status).toBe(201);
-      expect(res.body.user.role).toBe('HR');
+      expect(res.body.user.role).toBe('CANDIDATE');
       const insertArgs = mockQuery.mock.calls[1][1];
-      expect(insertArgs[3]).toBe('HR');
+      expect(insertArgs[3]).toBe('CANDIDATE');
+      expect(insertArgs[4]).toBeNull();
       expect(insertArgs[5]).toMatch(/^scrypt:/);
     });
 
@@ -168,44 +170,43 @@ describe('Auth Routes — Native JWT Authentication & RBAC (/api/auth)', () => {
       expect(res.body.user.role).toBe('ADMIN');
     });
 
-    it('SEC-02: should claim a passwordless invited account and preserve its pre-assigned DB role', async () => {
-      mockQuery
-        .mockResolvedValueOnce({
-          rows: [
-            {
-              id: '55555555-5555-4555-8555-555555555555',
-              firebase_uid: 'invited_hr_uid',
-              email: 'invited.hr@company.com',
-              full_name: 'Invited HR',
-              role: 'HR',
-              company_id: 'a0000000-0000-0000-0000-000000000001',
-              avatar_url: null,
-              is_active: true,
-              password_hash: null,
-              token_version: 0,
-            },
-          ],
-        })
-        .mockResolvedValueOnce({
-          rows: [
-            {
-              id: '55555555-5555-4555-8555-555555555555',
-              firebase_uid: 'invited_hr_uid',
-              email: 'invited.hr@company.com',
-              full_name: 'Invited HR',
-              role: 'HR',
-              company_id: 'a0000000-0000-0000-0000-000000000001',
-              avatar_url: null,
-              is_active: true,
-              token_version: 0,
-            },
-          ],
-        });
+    it('SEC-02: should reject claiming passwordless invited user via /register (409) and require /accept-invite token', async () => {
+      mockQuery.mockResolvedValueOnce({
+        rows: [
+          {
+            id: '55555555-5555-4555-8555-555555555555',
+            is_active: true,
+          },
+        ],
+      });
 
-      const res = await request(app).post('/api/auth/register').send({
+      const registerAttempt = await request(app).post('/api/auth/register').send({
         email: 'invited.hr@company.com',
         password: 'NewPassword123!',
         role: 'ADMIN',
+      });
+      expect(registerAttempt.status).toBe(409);
+
+      // Valid invite token activation via /api/auth/accept-invite preserves pre-assigned DB role
+      mockQuery.mockResolvedValueOnce({
+        rows: [
+          {
+            id: '55555555-5555-4555-8555-555555555555',
+            firebase_uid: 'invited_hr_uid',
+            email: 'invited.hr@company.com',
+            full_name: 'Invited HR',
+            role: 'HR',
+            company_id: 'a0000000-0000-0000-0000-000000000001',
+            avatar_url: null,
+            is_active: true,
+            token_version: 1,
+          },
+        ],
+      });
+
+      const res = await request(app).post('/api/auth/accept-invite').send({
+        token: 'a'.repeat(64),
+        password: 'NewPassword123!',
       });
 
       expect(res.status).toBe(200);
@@ -462,22 +463,35 @@ describe('Auth Routes — Native JWT Authentication & RBAC (/api/auth)', () => {
         isActive: true,
       });
 
-      mockQuery.mockResolvedValueOnce({
-        rows: [
-          {
-            id: '11111111-1111-4111-8111-111111111111',
-            firebase_uid: 'jwt_me_1',
-            email: 'candidate@ats.local',
-            full_name: 'Alex Candidate',
-            role: 'CANDIDATE',
-            company_id: null,
-            phone: null,
-            avatar_url: null,
-            is_active: true,
-            token_version: 0,
-          },
-        ],
-      });
+      mockQuery
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: '11111111-1111-4111-8111-111111111111',
+              email: 'candidate@ats.local',
+              role: 'CANDIDATE',
+              company_id: null,
+              is_active: true,
+              token_version: 0,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: '11111111-1111-4111-8111-111111111111',
+              firebase_uid: 'jwt_me_1',
+              email: 'candidate@ats.local',
+              full_name: 'Alex Candidate',
+              role: 'CANDIDATE',
+              company_id: null,
+              phone: null,
+              avatar_url: null,
+              is_active: true,
+              token_version: 0,
+            },
+          ],
+        });
 
       const res = await request(app)
         .get('/api/auth/me')
@@ -486,6 +500,51 @@ describe('Auth Routes — Native JWT Authentication & RBAC (/api/auth)', () => {
       expect(res.status).toBe(200);
       expect(res.body.user.email).toBe('candidate@ats.local');
       expect(res.body.user.role).toBe('CANDIDATE');
+    });
+
+    it('SEC-03: should reject valid unexpired JWT when user is deactivated or token_version rotated in DB', async () => {
+      const pair = signAuthTokens({
+        sub: '11111111-1111-4111-8111-111111111111',
+        uid: 'jwt_revoked_1',
+        email: 'revoked@ats.local',
+        role: 'HR',
+        tokenVersion: 0,
+        isActive: true,
+      });
+
+      mockQuery.mockResolvedValueOnce({
+        rows: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            email: 'revoked@ats.local',
+            role: 'HR',
+            company_id: null,
+            is_active: false,
+            token_version: 0,
+          },
+        ],
+      });
+      const deactivatedRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${pair.accessToken}`);
+      expect(deactivatedRes.status).toBe(403);
+
+      mockQuery.mockResolvedValueOnce({
+        rows: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            email: 'revoked@ats.local',
+            role: 'HR',
+            company_id: null,
+            is_active: true,
+            token_version: 1,
+          },
+        ],
+      });
+      const rotatedRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${pair.accessToken}`);
+      expect(rotatedRes.status).toBe(401);
     });
 
     it('SEC-06: should enforce RBAC hierarchy on /api/auth/verify-role/admin and /hr', async () => {
@@ -513,6 +572,20 @@ describe('Auth Routes — Native JWT Authentication & RBAC (/api/auth)', () => {
         tokenVersion: 0,
         isActive: true,
       });
+
+      mockQuery
+        .mockResolvedValueOnce({
+          rows: [{ id: 'c1111111-1111-4111-8111-111111111111', email: 'cand@ats.local', role: 'CANDIDATE', company_id: null, is_active: true, token_version: 0 }],
+        })
+        .mockResolvedValueOnce({
+          rows: [{ id: 'h1111111-1111-4111-8111-111111111111', email: 'hr@ats.local', role: 'HR', company_id: null, is_active: true, token_version: 0 }],
+        })
+        .mockResolvedValueOnce({
+          rows: [{ id: 'h1111111-1111-4111-8111-111111111111', email: 'hr@ats.local', role: 'HR', company_id: null, is_active: true, token_version: 0 }],
+        })
+        .mockResolvedValueOnce({
+          rows: [{ id: 'a1111111-1111-4111-8111-111111111111', email: 'admin@ats.local', role: 'ADMIN', company_id: null, is_active: true, token_version: 0 }],
+        });
 
       const candToHr = await request(app)
         .get('/api/auth/verify-role/hr')

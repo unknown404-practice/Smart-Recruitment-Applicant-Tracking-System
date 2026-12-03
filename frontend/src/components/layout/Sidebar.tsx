@@ -115,7 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
                     <span>{item.name}</span>
                   </div>
                   {item.badge && (
-                    <span className="text-2xs font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
+                    <span className="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
                       {item.badge}
                     </span>
                   )}

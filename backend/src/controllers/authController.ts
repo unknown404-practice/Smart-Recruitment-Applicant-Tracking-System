@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { query } from '../config/database';
 import { hashPassword, verifyPassword } from '../services/passwordService';
 import { signAuthTokens, verifyRefreshToken } from '../services/jwtService';
+import { sendNotification } from '../services/notificationService';
 
 const ALLOWED_DB_ROLES = ['ADMIN', 'HR', 'CANDIDATE'] as const;
 type DbRole = (typeof ALLOWED_DB_ROLES)[number];
@@ -48,6 +49,17 @@ const refreshSchema = z.object({
 
 const forgotPasswordSchema = z.object({
   email: z.string().trim().email('Valid email address is required'),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().trim().min(16, 'Valid password reset token is required'),
+  newPassword: z.string().min(6, 'Password must be at least 6 characters').max(128),
+});
+
+const acceptInviteSchema = z.object({
+  token: z.string().trim().min(16, 'Valid invitation token is required'),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(128),
+  fullName: z.string().trim().max(255).optional(),
 });
 
 function getBootstrapAdminEmails(): string[] {
@@ -144,11 +156,12 @@ export async function register(req: Request, res: Response): Promise<void> {
       parsed.data.fullName && parsed.data.fullName.length > 0
         ? parsed.data.fullName
         : normalizedEmail.split('@')[0] || 'ATS User';
-    let companyId = isValidUuid(parsed.data.companyId) ? parsed.data.companyId.trim() : null;
+    // SEC-01: Never honor client-supplied companyId on unauthenticated public /register
+    let companyId: string | null = null;
 
-    // Check if account already exists by email
+    // Check if account already exists by email (SEC-02: never allow claiming via public /register)
     const existingRes = await query(
-      `SELECT id, firebase_uid, email, full_name, role, company_id, avatar_url, is_active, password_hash, token_version, created_at, updated_at
+      `SELECT id, is_active
        FROM users
        WHERE LOWER(email) = LOWER($1)
        LIMIT 1;`,
@@ -165,56 +178,17 @@ export async function register(req: Request, res: Response): Promise<void> {
         return;
       }
 
-      if (existingUser.password_hash) {
-        res.status(409).json({
-          success: false,
-          error: {
-            message: 'An account already exists with this email address.',
-            statusCode: 409,
-          },
-        });
-        return;
-      }
-
-      // Claiming an admin-invited or pre-seeded account without an existing password (SEC-02: preserve assigned role)
-      const passwordHash = await hashPassword(parsed.data.password);
-      if (
-        !existingUser.company_id &&
-        !companyId &&
-        (existingUser.role === 'HR' || existingUser.role === 'ADMIN')
-      ) {
-        companyId = await resolveDefaultWorkspaceCompanyId();
-      }
-
-      const claimedRes = await query(
-        `UPDATE users
-         SET
-           full_name = COALESCE(NULLIF($1, ''), users.full_name),
-           password_hash = $2,
-           company_id = COALESCE(users.company_id, $3),
-           last_login_at = NOW(),
-           updated_at = NOW()
-         WHERE id = $4
-         RETURNING id, firebase_uid, email, full_name, role, company_id, avatar_url, is_active, token_version, created_at, updated_at;`,
-        [fullName, passwordHash, companyId, existingUser.id]
-      );
-
-      const claimedUser = sanitizeUserRow(claimedRes.rows[0]);
-      const tokens = buildTokenPairForUser(claimedUser);
-
-      res.status(200).json({
-        success: true,
-        message: 'Account activated and signed in successfully',
-        token: tokens.accessToken,
-        accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
-        expiresIn: tokens.expiresIn,
-        user: claimedUser,
+      res.status(409).json({
+        success: false,
+        error: {
+          message: 'An account already exists with this email address.',
+          statusCode: 409,
+        },
       });
       return;
     }
 
-    // Determine initial role
+    // SEC-01: Public registrations default strictly to CANDIDATE unless bootstrap or explicit sandbox flag
     const bootstrapAdmins = getBootstrapAdminEmails();
     const bootstrapHrs = getBootstrapHrEmails();
     let role: DbRole = 'CANDIDATE';
@@ -223,19 +197,15 @@ export async function register(req: Request, res: Response): Promise<void> {
       role = 'ADMIN';
     } else if (bootstrapHrs.includes(normalizedEmail)) {
       role = 'HR';
-    } else if (parsed.data.role) {
-      const requested = normalizeDbRole(parsed.data.role);
-      const allowPublicAdmin =
-        process.env.ALLOW_PUBLIC_ADMIN_REGISTRATION === 'true' &&
-        process.env.NODE_ENV !== 'test';
-      if (requested === 'ADMIN' && !allowPublicAdmin) {
-        role = 'CANDIDATE';
-      } else {
-        role = requested;
-      }
+    } else if (
+      parsed.data.role &&
+      process.env.ALLOW_PUBLIC_ADMIN_REGISTRATION === 'true' &&
+      process.env.NODE_ENV !== 'test'
+    ) {
+      role = normalizeDbRole(parsed.data.role);
     }
 
-    if (!companyId && (role === 'HR' || role === 'ADMIN')) {
+    if (role === 'HR' || role === 'ADMIN') {
       companyId = await resolveDefaultWorkspaceCompanyId();
     }
 
@@ -498,8 +468,77 @@ export async function logout(req: Request, res: Response): Promise<void> {
 }
 
 /**
+ * POST /api/auth/accept-invite
+ * Activates an admin-invited account using a single-use SHA-256 hashed invite token (SEC-02).
+ */
+export async function acceptInvite(req: Request, res: Response): Promise<void> {
+  try {
+    const rawBody =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const parsed = acceptInviteSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: {
+          message: parsed.error.errors[0]?.message || 'Valid token and password are required',
+          statusCode: 400,
+        },
+      });
+      return;
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(parsed.data.token).digest('hex');
+    const passwordHash = await hashPassword(parsed.data.password);
+
+    const claimedRes = await query(
+      `UPDATE users
+       SET
+         full_name = COALESCE(NULLIF($1, ''), users.full_name),
+         password_hash = $2,
+         invite_token_hash = NULL,
+         invite_expires_at = NULL,
+         token_version = COALESCE(token_version, 0) + 1,
+         last_login_at = NOW(),
+         updated_at = NOW()
+       WHERE invite_token_hash = $3
+         AND invite_expires_at > NOW()
+         AND is_active = true
+       RETURNING id, firebase_uid, email, full_name, role, company_id, avatar_url, is_active, token_version, created_at, updated_at;`,
+      [parsed.data.fullName || '', passwordHash, tokenHash]
+    );
+
+    if (claimedRes.rows.length === 0) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Invitation token is invalid or has expired', statusCode: 400 },
+      });
+      return;
+    }
+
+    const claimedUser = sanitizeUserRow(claimedRes.rows[0]);
+    const tokens = buildTokenPairForUser(claimedUser);
+
+    res.status(200).json({
+      success: true,
+      message: 'Invitation accepted and account activated',
+      token: tokens.accessToken,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      expiresIn: tokens.expiresIn,
+      user: claimedUser,
+    });
+  } catch (error) {
+    console.error('[AcceptInvite Error]', error);
+    res.status(500).json({
+      success: false,
+      error: { message: 'Failed to accept invitation', statusCode: 500 },
+    });
+  }
+}
+
+/**
  * POST /api/auth/forgot-password
- * Generic password reset acknowledgement without leaking email existence.
+ * Generates a single-use password reset token (15m TTL) and dispatches email without leaking existence (BE-02).
  */
 export async function forgotPassword(req: Request, res: Response): Promise<void> {
   const rawBody =
@@ -513,11 +552,121 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
     return;
   }
 
+  try {
+    const normalizedEmail = parsed.data.email.toLowerCase();
+    const userRes = await query(
+      `SELECT id, email, full_name, company_id, is_active
+       FROM users
+       WHERE LOWER(email) = LOWER($1)
+       LIMIT 1;`,
+      [normalizedEmail]
+    );
+
+    const user = userRes.rows[0];
+    if (user && user.is_active !== false) {
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+      await query(
+        `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+         VALUES ($1, $2, NOW() + INTERVAL '15 minutes');`,
+        [user.id, tokenHash]
+      );
+
+      const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:5173')
+        .split(',')[0]
+        .trim()
+        .replace(/\/+$/, '');
+      const resetLink = `${frontendBase}/login?resetToken=${rawToken}`;
+
+      try {
+        await sendNotification({
+          recipientUserId: user.id,
+          recipientEmail: user.email,
+          companyId: user.company_id || null,
+          eventType: 'PASSWORD_RESET',
+          subject: 'Smart Employee Password Reset Request',
+          contentBody: `Hello ${user.full_name || 'User'}, use this link within 15 minutes to reset your password: ${resetLink}`,
+          metadata: { resetRequestedAt: new Date().toISOString() },
+        });
+      } catch (notifyErr) {
+        console.warn('[ForgotPassword] Notification dispatch warning:', (notifyErr as Error).message);
+      }
+    }
+  } catch (err) {
+    console.error('[ForgotPassword Error]', err);
+  }
+
   res.status(200).json({
     success: true,
     message:
       'If an account exists for that email address, password reset instructions have been queued.',
   });
+}
+
+/**
+ * POST /api/auth/reset-password
+ * Validates a single-use password reset token, updates password_hash, and revokes prior sessions (BE-02).
+ */
+export async function resetPassword(req: Request, res: Response): Promise<void> {
+  try {
+    const rawBody =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const parsed = resetPasswordSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: {
+          message: parsed.error.errors[0]?.message || 'Valid reset token and password are required',
+          statusCode: 400,
+        },
+      });
+      return;
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(parsed.data.token).digest('hex');
+    const tokenRes = await query(
+      `SELECT id, user_id
+       FROM password_reset_tokens
+       WHERE token_hash = $1
+         AND used_at IS NULL
+         AND expires_at > NOW()
+       LIMIT 1;`,
+      [tokenHash]
+    );
+
+    const tokenRow = tokenRes.rows[0];
+    if (!tokenRow) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Password reset token is invalid or has expired', statusCode: 400 },
+      });
+      return;
+    }
+
+    const newHash = await hashPassword(parsed.data.newPassword);
+    await query(
+      `UPDATE users
+       SET password_hash = $1,
+           token_version = COALESCE(token_version, 0) + 1,
+           updated_at = NOW()
+       WHERE id = $2;`,
+      [newHash, tokenRow.user_id]
+    );
+
+    await query(`UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1;`, [tokenRow.id]);
+
+    res.status(200).json({
+      success: true,
+      message: 'Password has been reset successfully. Please sign in with your new password.',
+    });
+  } catch (error) {
+    console.error('[ResetPassword Error]', error);
+    res.status(500).json({
+      success: false,
+      error: { message: 'Failed to reset password', statusCode: 500 },
+    });
+  }
 }
 
 /**

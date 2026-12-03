@@ -51,6 +51,8 @@ export const IssueOfferModal: React.FC<IssueOfferModalProps> = ({
     try {
       await onConfirmIssue(offer);
       onClose();
+    } catch {
+      // Error toast is surfaced by the parent handler; keep modal open for retry
     } finally {
       setIsSubmitting(false);
     }
@@ -60,7 +62,7 @@ export const IssueOfferModal: React.FC<IssueOfferModalProps> = ({
     <div className="fixed inset-0 z-50 overflow-y-auto">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 

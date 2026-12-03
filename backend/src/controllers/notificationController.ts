@@ -40,7 +40,8 @@ export async function getMyNotifications(req: Request, res: Response): Promise<v
 
     const userId = userRes.rows[0].id;
     const unreadOnly = req.query.unreadOnly === 'true';
-    const limit = Math.min(parseInt(req.query.limit as string, 10) || 50, 100);
+    const rawLimit = Number.parseInt(String(req.query.limit ?? ''), 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 50;
 
     const notifications = await getUserNotifications(userId, { unreadOnly, limit });
 
@@ -188,11 +189,39 @@ export async function markAllAsRead(req: Request, res: Response): Promise<void> 
  */
 export async function getDeliveryLogs(req: Request, res: Response): Promise<void> {
   try {
-    const status = req.query.status as string | undefined;
-    const limit = Math.min(parseInt(req.query.limit as string, 10) || 50, 200);
-    const offset = Math.max(parseInt(req.query.offset as string, 10) || 0, 0);
+    const role = (req.user?.role || '').toUpperCase();
+    let companyId = req.user?.companyId || null;
 
-    const { logs, total } = await getNotificationDeliveryLogs({ status, limit, offset });
+    if (role !== 'SUPER_ADMIN' && !companyId && req.user?.uid) {
+      const userRes = await query('SELECT company_id FROM users WHERE firebase_uid = $1 LIMIT 1;', [
+        req.user.uid,
+      ]);
+      companyId = userRes.rows[0]?.company_id ?? null;
+    }
+
+    if (role !== 'SUPER_ADMIN' && !companyId) {
+      res.status(403).json({
+        success: false,
+        error: {
+          message: 'Forbidden: Organization assignment is required to inspect notification logs',
+          statusCode: 403,
+        },
+      });
+      return;
+    }
+
+    const status = req.query.status as string | undefined;
+    const rawLimit = Number.parseInt(String(req.query.limit ?? ''), 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 200) : 50;
+    const rawOffset = Number.parseInt(String(req.query.offset ?? ''), 10);
+    const offset = Number.isFinite(rawOffset) ? Math.max(rawOffset, 0) : 0;
+
+    const { logs, total } = await getNotificationDeliveryLogs({
+      status,
+      companyId: role === 'SUPER_ADMIN' ? null : companyId,
+      limit,
+      offset,
+    });
     const emailConfig = getEmailConfig();
 
     res.status(200).json({

@@ -25,7 +25,7 @@ export const OfferTemplatePreview: React.FC<OfferTemplatePreviewProps> = ({
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [showWatermark, setShowWatermark] = useState<boolean>(true);
 
-  const templateDef = OFFER_TEMPLATES[offer.templateId] || OFFER_TEMPLATES.STANDARD_FULLTIME;
+  const templateDef = OFFER_TEMPLATES[offer.templateId] || OFFER_TEMPLATES.STANDARD_FULL_TIME;
 
   const handleZoomIn = () => setZoomLevel((prev) => Math.min(prev + 10, 150));
   const handleZoomOut = () => setZoomLevel((prev) => Math.max(prev - 10, 70));
@@ -142,7 +142,7 @@ export const OfferTemplatePreview: React.FC<OfferTemplatePreviewProps> = ({
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-2xs transition"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-sm transition"
           >
             <Printer className="w-3.5 h-3.5 text-slate-500" />
             <span>Print / PDF</span>
@@ -240,7 +240,7 @@ export const OfferTemplatePreview: React.FC<OfferTemplatePreviewProps> = ({
           </div>
 
           {/* Position & Reporting Structure Card */}
-          <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+          <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3 flex items-center gap-1.5 text-brand-700">
               <Briefcase className="w-3.5 h-3.5" /> Position & Operational Terms
             </h3>
@@ -278,7 +278,7 @@ export const OfferTemplatePreview: React.FC<OfferTemplatePreviewProps> = ({
           </section>
 
           {/* Compensation & Rewards Table */}
-          <section className="mb-6 rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+          <section className="mb-6 rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
             <div className="bg-slate-900 px-4 py-2.5 text-white flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
                 <DollarSign className="w-3.5 h-3.5 text-emerald-400" /> Compensation & Total Rewards Structure
@@ -380,7 +380,7 @@ export const OfferTemplatePreview: React.FC<OfferTemplatePreviewProps> = ({
 
           {/* Benefits & Perks Section */}
           {offer.compensation.benefitsSummary && offer.compensation.benefitsSummary.length > 0 && (
-            <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2 flex items-center gap-1.5 text-brand-700">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Comprehensive Benefits Package
               </h3>

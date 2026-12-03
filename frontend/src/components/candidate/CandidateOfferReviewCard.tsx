@@ -56,7 +56,7 @@ export const CandidateOfferReviewCard: React.FC<CandidateOfferReviewCardProps> =
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -2, transition: { duration: 0.15 } }}
-      className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden transition-all hover:border-brand-200 hover:shadow-md"
+      className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden transition-all hover:border-brand-200 hover:shadow-md"
     >
       {/* Top Banner & Header */}
       <div className="p-6 sm:p-7 space-y-6">
@@ -135,7 +135,7 @@ export const CandidateOfferReviewCard: React.FC<CandidateOfferReviewCardProps> =
               Target Start Date
             </span>
             <span className="text-lg font-black text-slate-900 flex items-center gap-1.5">
-              <Calendar className="w-4.5 h-4.5 text-brand-600 shrink-0" />
+              <Calendar className="w-[18px] h-[18px] text-brand-600 shrink-0" />
               {offer.startDate || (offer as any).start_date || 'To be scheduled'}
             </span>
           </div>

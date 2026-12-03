@@ -51,9 +51,8 @@ test.describe('End-to-End Recruitment Journey: Job Requisition -> Application ->
 
     // Verify HR Job dashboard loads
     const createJobBtn = page.getByRole('button', { name: /create job|new requisition|post job/i });
-    if (await createJobBtn.isVisible()) {
-      await createJobBtn.click();
-    }
+    await expect(createJobBtn).toBeVisible();
+    await createJobBtn.click();
 
     // Mock API response for published job list
     await page.route('**/api/jobs', async (route) => {
@@ -124,9 +123,8 @@ test.describe('End-to-End Recruitment Journey: Job Requisition -> Application ->
 
     // Fill in cover letter note
     const coverLetterArea = page.getByPlaceholder(/write a brief note/i);
-    if (await coverLetterArea.isVisible()) {
-      await coverLetterArea.fill(testCandidate.coverLetter);
-    }
+    await expect(coverLetterArea).toBeVisible();
+    await coverLetterArea.fill(testCandidate.coverLetter);
 
     // Intercept application submission API
     let submittedApplicationId = 'e2e-app-uuid-999';

@@ -13,12 +13,12 @@ export const OfferStatsCard: React.FC<OfferStatsCardProps> = ({ offers }) => {
   const draftOffers = offers.filter((o) => o.status === 'DRAFT').length;
 
   const totalDecided = offers.filter((o) => o.status === 'ACCEPTED' || o.status === 'DECLINED').length;
-  const acceptanceRate = totalDecided > 0 ? Math.round((acceptedOffers / totalDecided) * 100) : 100;
+  const acceptanceRate = totalDecided > 0 ? Math.round((acceptedOffers / totalDecided) * 100) : 0;
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {/* Total Offers */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             Total Offers
@@ -34,7 +34,7 @@ export const OfferStatsCard: React.FC<OfferStatsCardProps> = ({ offers }) => {
       </div>
 
       {/* Awaiting Signature */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-semibold text-amber-600 uppercase tracking-wider">
             Pending Signature
@@ -50,7 +50,7 @@ export const OfferStatsCard: React.FC<OfferStatsCardProps> = ({ offers }) => {
       </div>
 
       {/* Accepted & Hired */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider">
             Accepted & Hired
@@ -66,7 +66,7 @@ export const OfferStatsCard: React.FC<OfferStatsCardProps> = ({ offers }) => {
       </div>
 
       {/* Acceptance Rate / In Draft */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm">
         <div className="flex items-center justify-between">
           <p className="text-[11px] font-semibold text-brand-600 uppercase tracking-wider">
             Acceptance Rate

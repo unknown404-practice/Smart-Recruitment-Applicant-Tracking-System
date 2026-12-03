@@ -22,14 +22,17 @@ export const usePipeline = () => {
   /**
    * Fetches applications for the hiring pipeline
    */
-  const fetchPipeline = useCallback(async (filters?: { jobId?: string; stage?: string; search?: string }) => {
+  const fetchPipeline = useCallback(async (filters?: { jobId?: string; stage?: string; search?: string; page?: number; limit?: number }) => {
     if (authLoading || !user) {
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const params: Record<string, string> = {};
+      const params: Record<string, string | number> = {
+        limit: filters?.limit ?? 100,
+        page: filters?.page ?? 1,
+      };
       if (filters?.jobId && filters.jobId !== 'ALL') params.jobId = filters.jobId;
       if (filters?.stage && filters.stage !== 'ALL') params.stage = filters.stage;
       if (filters?.search && filters.search.trim()) params.search = filters.search.trim();
@@ -227,14 +230,6 @@ export const usePipeline = () => {
           throw new Error(response.data?.error?.message || 'Transition rejected by server');
         }
       } catch (err: any) {
-        // If server call fails (e.g. simulated demo ID in tests or mock offline), check if it's a seed app
-        if (applicationId.startsWith('app-seed-')) {
-          toast.success(
-            `Updated ${targetApp.candidate.name} to ${toStage} (Demo Pipeline)`
-          );
-          return true;
-        }
-
         // Real application: rollback optimistic state on failure
         setApplications(previousApplications);
         if (previousSelectedDossierApp && previousSelectedDossierApp.id === applicationId) {

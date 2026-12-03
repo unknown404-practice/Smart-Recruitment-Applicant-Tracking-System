@@ -237,7 +237,7 @@ export async function verifyOfferOwnershipAndAccess(
     };
   }
 
-  // 7. ADMIN Role: Scoped to their organization if assigned
+  // 7. ADMIN Role: Fail-closed tenant isolation (only SUPER_ADMIN is cross-tenant)
   if (callerRole === 'ADMIN') {
     let adminCompanyId = caller.companyId;
     if (!adminCompanyId) {
@@ -248,7 +248,16 @@ export async function verifyOfferOwnershipAndAccess(
       adminCompanyId = adminRes.rows[0]?.company_id || undefined;
     }
 
-    if (adminCompanyId && adminCompanyId !== offer.job_company_id) {
+    if (!adminCompanyId) {
+      return {
+        authorized: false,
+        statusCode: 403,
+        error: 'Forbidden: Admin user has no assigned organization',
+        isTenantAuthorized: false,
+      };
+    }
+
+    if (adminCompanyId !== offer.job_company_id) {
       return {
         authorized: false,
         statusCode: 403,

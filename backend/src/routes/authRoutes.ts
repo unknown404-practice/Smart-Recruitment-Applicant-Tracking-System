@@ -9,7 +9,9 @@ import {
   login,
   refresh,
   logout,
+  acceptInvite,
   forgotPassword,
+  resetPassword,
   getCurrentUser,
 } from '../controllers/authController';
 import { syncAllClaims } from '../controllers/adminController';
@@ -40,11 +42,19 @@ router.post('/refresh', refresh);
  */
 router.post('/logout', optionalAuthenticateJwt, logout);
 
+router.post('/accept-invite', acceptInvite);
+
 /**
  * POST /api/auth/forgot-password
- * Queues a password reset notification
+ * Queues a password reset notification with single-use token
  */
 router.post('/forgot-password', forgotPassword);
+
+/**
+ * POST /api/auth/reset-password
+ * Resets user password using a valid reset token and revokes prior sessions
+ */
+router.post('/reset-password', resetPassword);
 
 /**
  * POST /api/auth/sync-claims

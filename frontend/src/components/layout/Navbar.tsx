@@ -110,7 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {active && (
                     <motion.div
                       layoutId="navbar-active-pill"
-                      className="absolute inset-0 bg-brand-50 border border-brand-100/60 rounded-lg -z-10 shadow-xs"
+                      className="absolute inset-0 bg-brand-50 border border-brand-100/60 rounded-lg -z-10 shadow-sm"
                       transition={{ type: 'spring', damping: 26, stiffness: 350 }}
                     />
                   )}

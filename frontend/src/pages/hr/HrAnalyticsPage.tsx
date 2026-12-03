@@ -65,7 +65,7 @@ export const HrAnalyticsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-xs transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-sm transition"
           >
             <Download className="w-4 h-4 text-slate-500" />
             Export Data
@@ -108,7 +108,7 @@ export const HrAnalyticsPage: React.FC = () => {
       {/* Pipeline Stage Distribution & Insights */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Stage Volume Breakdown */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm space-y-3">
           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
             <Layers className="w-4 h-4 text-brand-600" />
             Candidate Stage Retention
@@ -129,7 +129,7 @@ export const HrAnalyticsPage: React.FC = () => {
         </div>
 
         {/* Offer & Onboarding Velocity */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm space-y-3">
           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
             <BarChart3 className="w-4 h-4 text-emerald-600" />
             Hiring Speed & Decision Metrics

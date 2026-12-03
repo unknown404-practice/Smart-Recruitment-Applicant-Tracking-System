@@ -94,11 +94,28 @@ export async function getActivityFeed(req: Request, res: Response): Promise<void
     const { page, limit, activityType, companyId, candidateId, applicationId, search, startDate, endDate } =
       parseResult.data;
 
-    // Validate date sequence if both provided
-    if (startDate && endDate) {
+    const normalizedEndDate =
+      endDate && /^\d{4}-\d{2}-\d{2}$/.test(endDate) ? `${endDate}T23:59:59.999Z` : endDate;
+
+    // Validate date values & sequence if provided (BE-10)
+    if (startDate && isNaN(new Date(startDate).getTime())) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Invalid startDate parameter', statusCode: 400 },
+      });
+      return;
+    }
+    if (normalizedEndDate && isNaN(new Date(normalizedEndDate).getTime())) {
+      res.status(400).json({
+        success: false,
+        error: { message: 'Invalid endDate parameter', statusCode: 400 },
+      });
+      return;
+    }
+    if (startDate && normalizedEndDate) {
       const s = new Date(startDate);
-      const e = new Date(endDate);
-      if (!isNaN(s.getTime()) && !isNaN(e.getTime()) && s.getTime() > e.getTime()) {
+      const e = new Date(normalizedEndDate);
+      if (s.getTime() > e.getTime()) {
         res.status(400).json({
           success: false,
           error: {
@@ -185,12 +202,8 @@ export async function getActivityFeed(req: Request, res: Response): Promise<void
       paramIndex++;
     }
 
-    if (endDate) {
+    if (normalizedEndDate) {
       conditions.push(`created_at <= $${paramIndex}`);
-      // If YYYY-MM-DD was provided, include the complete end date day
-      const normalizedEndDate = /^\d{4}-\d{2}-\d{2}$/.test(endDate)
-        ? `${endDate}T23:59:59.999Z`
-        : endDate;
       values.push(normalizedEndDate);
       paramIndex++;
     }

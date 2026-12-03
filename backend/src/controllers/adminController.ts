@@ -3,6 +3,7 @@ import { z } from 'zod';
 import crypto from 'crypto';
 import { query } from '../config/database';
 import { syncUserClaims, revokeUserSessions } from '../services/claimsSyncService';
+import { sendNotification } from '../services/notificationService';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -102,9 +103,25 @@ export async function listAllUsers(req: Request, res: Response): Promise<void> {
     const roleFilter = rawRole ? String(rawRole).trim().toUpperCase() : null;
     const searchQuery = rawQ ? String(rawQ).trim() : null;
 
+    const callerRole = (req.user?.role || '').toUpperCase();
+    const callerCompanyId = req.user?.companyId || null;
+
+    if (callerRole === 'ADMIN' && !callerCompanyId) {
+      res.status(403).json({
+        success: false,
+        error: { message: 'Forbidden: ADMIN user has no assigned company', statusCode: 403 },
+      });
+      return;
+    }
+
     const conditions: string[] = [];
     const params: any[] = [];
     let paramIndex = 1;
+
+    if (callerRole === 'ADMIN' && callerCompanyId) {
+      conditions.push(`(u.company_id = $${paramIndex++} OR u.role = 'CANDIDATE')`);
+      params.push(callerCompanyId);
+    }
 
     if (roleFilter && (ALLOWED_ADMIN_ROLES as readonly string[]).includes(roleFilter)) {
       conditions.push(`u.role = $${paramIndex++}`);
@@ -134,6 +151,7 @@ export async function listAllUsers(req: Request, res: Response): Promise<void> {
         u.company_id,
         u.avatar_url,
         u.phone,
+        u.last_login_at,
         u.created_at,
         u.updated_at,
         c.name AS company_name,
@@ -171,6 +189,8 @@ export async function listAllUsers(req: Request, res: Response): Promise<void> {
         : null,
       createdAt: row.created_at,
       created_at: row.created_at,
+      lastActive: row.last_login_at || row.updated_at || row.created_at,
+      last_login_at: row.last_login_at || null,
       updatedAt: row.updated_at,
       updated_at: row.updated_at,
     }));
@@ -258,6 +278,25 @@ export async function updateUserRole(req: Request, res: Response): Promise<void>
     }
 
     const targetUser = userResult.rows[0];
+    const callerRole = (req.user?.role || '').toUpperCase();
+    const callerCompanyId = req.user?.companyId || null;
+
+    if (callerRole === 'ADMIN') {
+      if (!callerCompanyId) {
+        res.status(403).json({
+          success: false,
+          error: { message: 'Forbidden: ADMIN user has no assigned company', statusCode: 403 },
+        });
+        return;
+      }
+      if (targetUser.company_id && targetUser.company_id !== callerCompanyId) {
+        res.status(403).json({
+          success: false,
+          error: { message: 'Forbidden: Target user belongs to another organization', statusCode: 403 },
+        });
+        return;
+      }
+    }
 
     // Prevent Admin from removing their own admin privilege
     if (req.user?.uid === targetUser.firebase_uid && role !== 'ADMIN') {
@@ -368,7 +407,7 @@ export async function updateUserStatus(req: Request, res: Response): Promise<voi
     const { isActive } = parseResult.data;
 
     // Fetch user
-    const userRes = await query('SELECT id, firebase_uid, is_active, full_name FROM users WHERE id = $1;', [id]);
+    const userRes = await query('SELECT id, firebase_uid, company_id, is_active, full_name FROM users WHERE id = $1;', [id]);
 
     if (userRes.rows.length === 0) {
       res.status(404).json({ success: false, error: { message: 'User not found', statusCode: 404 } });
@@ -376,6 +415,25 @@ export async function updateUserStatus(req: Request, res: Response): Promise<voi
     }
 
     const targetUser = userRes.rows[0];
+    const callerRole = (req.user?.role || '').toUpperCase();
+    const callerCompanyId = req.user?.companyId || null;
+
+    if (callerRole === 'ADMIN') {
+      if (!callerCompanyId) {
+        res.status(403).json({
+          success: false,
+          error: { message: 'Forbidden: ADMIN user has no assigned company', statusCode: 403 },
+        });
+        return;
+      }
+      if (targetUser.company_id && targetUser.company_id !== callerCompanyId) {
+        res.status(403).json({
+          success: false,
+          error: { message: 'Forbidden: Target user belongs to another organization', statusCode: 403 },
+        });
+        return;
+      }
+    }
 
     // Prevent self-deactivation
     if (req.user?.uid === targetUser.firebase_uid && !isActive) {
@@ -656,13 +714,16 @@ export async function inviteUser(req: Request, res: Response): Promise<void> {
       }
 
       const updated = await query(
-        'UPDATE users SET role = $1, company_id = COALESCE($2, company_id), is_active = true, updated_at = NOW() WHERE id = $3 RETURNING *;',
+        `UPDATE users
+         SET role = $1, company_id = COALESCE($2, company_id), is_active = true, updated_at = NOW()
+         WHERE id = $3
+         RETURNING id, firebase_uid, email, full_name, role, company_id, is_active, created_at, updated_at;`,
         [role, targetCompanyId, existingUser.id]
       );
       try {
         await syncUserClaims(existingUser.firebase_uid, role, targetCompanyId);
       } catch (e: any) {
-        console.warn(`[Invite] Firebase claims sync warning: ${e.message}`);
+        console.warn(`[Invite] Claims sync warning: ${e.message}`);
       }
       res.status(200).json({
         success: true,
@@ -672,19 +733,34 @@ export async function inviteUser(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    let companyId = (isValidUuid(incomingCompanyId) ? incomingCompanyId : null) || req.user?.companyId || null;
+    const callerRole = (req.user?.role || '').toUpperCase();
+    const callerCompanyId = req.user?.companyId || null;
+    if (callerRole === 'ADMIN' && !callerCompanyId) {
+      res.status(403).json({
+        success: false,
+        error: { message: 'Forbidden: ADMIN user has no assigned company', statusCode: 403 },
+      });
+      return;
+    }
+
+    let companyId =
+      callerRole === 'ADMIN'
+        ? callerCompanyId
+        : (isValidUuid(incomingCompanyId) ? incomingCompanyId : null) || callerCompanyId || null;
     if (!companyId && process.env.NODE_ENV !== 'test' && role !== 'CANDIDATE') {
       const companyFallback = await query('SELECT id FROM companies ORDER BY created_at ASC LIMIT 1;');
       companyId = companyFallback.rows[0]?.id || null;
     }
 
-    // Provision new invited user
+    // Provision new invited user with single-use SHA-256 invite token (48h TTL) (SEC-02)
     const syntheticUid = `invited_${crypto.randomUUID()}`;
+    const rawInviteToken = crypto.randomBytes(32).toString('hex');
+    const inviteTokenHash = crypto.createHash('sha256').update(rawInviteToken).digest('hex');
     const insertRes = await query(
-      `INSERT INTO users (firebase_uid, email, full_name, role, company_id, is_active, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, true, NOW(), NOW())
-       RETURNING *;`,
-      [syntheticUid, email.toLowerCase(), resolvedFullName, role, companyId]
+      `INSERT INTO users (firebase_uid, email, full_name, role, company_id, invite_token_hash, invite_expires_at, is_active, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW() + INTERVAL '48 hours', true, NOW(), NOW())
+       RETURNING id, firebase_uid, email, full_name, role, company_id, is_active, created_at, updated_at;`,
+      [syntheticUid, email.toLowerCase(), resolvedFullName, role, companyId, inviteTokenHash]
     );
 
     const newUser = insertRes.rows[0];
@@ -694,10 +770,30 @@ export async function inviteUser(req: Request, res: Response): Promise<void> {
       console.warn(`[Invite] Claims sync skipped for invited user: ${claimErr.message}`);
     }
 
+    const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:5173')
+      .split(',')[0]
+      .trim()
+      .replace(/\/+$/, '');
+    const inviteLink = `${frontendBase}/accept-invite?token=${rawInviteToken}`;
+    try {
+      await sendNotification({
+        recipientUserId: newUser.id,
+        recipientEmail: newUser.email,
+        companyId,
+        eventType: 'USER_INVITED',
+        subject: `You have been invited to Smart Employee as ${role}`,
+        contentBody: `Hello ${resolvedFullName}, activate your account within 48 hours: ${inviteLink}`,
+        metadata: { role, companyId },
+      });
+    } catch (notifyErr: any) {
+      console.warn(`[Invite] Notification dispatch warning: ${notifyErr.message}`);
+    }
+
     res.status(201).json({
       success: true,
       message: `User invited successfully as ${role}`,
       user: newUser,
+      ...(process.env.NODE_ENV !== 'production' ? { inviteToken: rawInviteToken } : {}),
     });
   } catch (error: any) {
     console.error('[Admin Invite User Error]', error);

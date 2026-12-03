@@ -126,7 +126,7 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="transition-modal-title"
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
     >
       <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
@@ -236,7 +236,7 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
                 if (validationError) setValidationError(null);
               }}
               placeholder={`Provide mandatory business justification for moving ${candidateName} to ${targetStageDef?.name}...`}
-              className={`w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white border rounded-xl shadow-xs focus:outline-hidden focus:ring-2 transition ${
+              className={`w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white border rounded-xl shadow-sm focus:outline-none focus:ring-2 transition ${
                 validationError
                   ? 'border-rose-400 focus:ring-rose-200'
                   : 'border-slate-300 focus:border-brand-500 focus:ring-brand-200'
@@ -283,7 +283,7 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting || reason.trim().length < 3}
-              className={`px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-xs transition flex items-center gap-1.5 ${
+              className={`px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-sm transition flex items-center gap-1.5 ${
                 isRejecting
                   ? 'bg-rose-600 hover:bg-rose-700 focus:ring-2 focus:ring-rose-300'
                   : 'bg-brand-600 hover:bg-brand-700 focus:ring-2 focus:ring-brand-300'

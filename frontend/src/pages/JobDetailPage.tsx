@@ -175,7 +175,7 @@ export const JobDetailPage: React.FC = () => {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={SPRING_GENTLE}
-        className="bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow p-6 sm:p-8 space-y-6"
+        className="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow p-6 sm:p-8 space-y-6"
       >
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
           <div className="flex items-start gap-4">
@@ -221,7 +221,7 @@ export const JobDetailPage: React.FC = () => {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => navigate(ROUTES.CANDIDATE)}
-                className="px-5 py-2.5 bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 font-semibold text-sm rounded-lg shadow-2xs transition inline-flex items-center gap-2"
+                className="px-5 py-2.5 bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 font-semibold text-sm rounded-lg shadow-sm transition inline-flex items-center gap-2"
               >
                 <Check className="w-4 h-4 stroke-[2.5]" />
                 Applied • View Status
@@ -342,13 +342,13 @@ export const JobDetailPage: React.FC = () => {
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     Application Submitted
                   </span>
-                  <p className="text-2xs text-emerald-700">
+                  <p className="text-[10px] text-emerald-700">
                     Your profile and resume are being reviewed.
                   </p>
                 </div>
                 <button
                   onClick={() => navigate(ROUTES.CANDIDATE)}
-                  className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5"
+                  className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1.5"
                 >
                   View in Candidate Dashboard
                   <ArrowUpRight className="w-3.5 h-3.5" />

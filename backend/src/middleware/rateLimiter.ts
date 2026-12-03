@@ -27,10 +27,6 @@ export function createRateLimiter(options: RateLimiterOptions = {}) {
   const keyGenerator =
     options.keyGenerator ||
     ((req: Request): string => {
-      const forwarded = req.headers['x-forwarded-for'];
-      if (typeof forwarded === 'string') {
-        return forwarded.split(',')[0].trim();
-      }
       return req.ip || req.socket.remoteAddress || 'unknown-client';
     });
 
@@ -116,12 +112,10 @@ export const generalRateLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: process.env.NODE_ENV === 'development' ? 1000 : 150,
   message: 'API rate limit exceeded.',
-  skip: (req) =>
-    req.path === '/health' ||
-    req.path === '/api/health' ||
-    (Boolean(req.originalUrl) && req.originalUrl.includes('/health')) ||
-    req.path === '/' ||
-    (Boolean(req.originalUrl) && req.originalUrl === '/'),
+  skip: (req) => {
+    const pathname = (req.originalUrl || req.url || '').split('?')[0];
+    return req.path === '/health' || pathname === '/api/health' || pathname === '/';
+  },
 });
 
 /**
@@ -133,11 +127,10 @@ export const authRateLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: process.env.NODE_ENV === 'development' ? 120 : 30,
   message: 'Too many authentication attempts.',
-  skip: (req) =>
-    req.method === 'GET' &&
-    (req.path === '/me' ||
-      req.path === '/api/auth/me' ||
-      (Boolean(req.originalUrl) && req.originalUrl.includes('/auth/me'))),
+  skip: (req) => {
+    const pathname = (req.originalUrl || req.url || '').split('?')[0];
+    return req.method === 'GET' && (req.path === '/me' || pathname === '/api/auth/me');
+  },
 });
 
 /**

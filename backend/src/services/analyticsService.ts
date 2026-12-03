@@ -118,11 +118,11 @@ export class AnalyticsService {
     }
     if (startDate) {
       appParams.push(startDate);
-      appWhere += ` AND a.applied_at >= ($${appParams.length}::timestamptz AT TIME ZONE 'UTC')`;
+      appWhere += ` AND a.applied_at >= $${appParams.length}::timestamptz`;
     }
     if (endDate) {
       appParams.push(endDate);
-      appWhere += ` AND a.applied_at <= ($${appParams.length}::timestamptz AT TIME ZONE 'UTC')`;
+      appWhere += ` AND a.applied_at <= $${appParams.length}::timestamptz`;
     }
 
     const appSql = `
@@ -159,11 +159,11 @@ export class AnalyticsService {
     }
     if (startDate) {
       offerParams.push(startDate);
-      offerWhere += ` AND o.created_at >= ($${offerParams.length}::timestamptz AT TIME ZONE 'UTC')`;
+      offerWhere += ` AND o.created_at >= $${offerParams.length}::timestamptz`;
     }
     if (endDate) {
       offerParams.push(endDate);
-      offerWhere += ` AND o.created_at <= ($${offerParams.length}::timestamptz AT TIME ZONE 'UTC')`;
+      offerWhere += ` AND o.created_at <= $${offerParams.length}::timestamptz`;
     }
 
     const offerSql = `
@@ -200,11 +200,11 @@ export class AnalyticsService {
     }
     if (startDate) {
       intParams.push(startDate);
-      intWhere += ` AND ie.scheduled_start >= ($${intParams.length}::timestamptz AT TIME ZONE 'UTC')`;
+      intWhere += ` AND ie.scheduled_start >= $${intParams.length}::timestamptz`;
     }
     if (endDate) {
       intParams.push(endDate);
-      intWhere += ` AND ie.scheduled_start <= ($${intParams.length}::timestamptz AT TIME ZONE 'UTC')`;
+      intWhere += ` AND ie.scheduled_start <= $${intParams.length}::timestamptz`;
     }
 
     const intSql = `

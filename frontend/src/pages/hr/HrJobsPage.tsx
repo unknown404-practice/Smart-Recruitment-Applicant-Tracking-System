@@ -476,9 +476,10 @@ export const HrJobsPage: React.FC = () => {
               Cancel
             </Button>
             <Button
+              type="submit"
+              form="hr-job-form"
               variant="primary"
               size="sm"
-              onClick={handleSaveJob}
               isLoading={isSaving}
             >
               {editingJob ? 'Save Changes' : 'Create Requisition'}
@@ -486,7 +487,7 @@ export const HrJobsPage: React.FC = () => {
           </div>
         }
       >
-        <form onSubmit={handleSaveJob} className="space-y-4">
+        <form id="hr-job-form" onSubmit={handleSaveJob} className="space-y-4">
           {formError && (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />

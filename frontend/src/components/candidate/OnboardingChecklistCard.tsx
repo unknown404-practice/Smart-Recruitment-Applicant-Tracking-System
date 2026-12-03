@@ -107,7 +107,7 @@ export const OnboardingChecklistCard: React.FC<OnboardingChecklistCardProps> = (
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden space-y-6 p-6 sm:p-8">
+    <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden space-y-6 p-6 sm:p-8">
       {/* Top Header & Completion Meter */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -165,7 +165,7 @@ export const OnboardingChecklistCard: React.FC<OnboardingChecklistCardProps> = (
               transition={SPRING_GENTLE}
               className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-emerald-500/10 to-teal-500/15 border border-emerald-300 flex items-center gap-3 text-xs text-emerald-950"
             >
-              <div className="p-2 rounded-xl bg-emerald-600 text-white shrink-0 shadow-xs">
+              <div className="p-2 rounded-xl bg-emerald-600 text-white shrink-0 shadow-sm">
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
@@ -189,13 +189,13 @@ export const OnboardingChecklistCard: React.FC<OnboardingChecklistCardProps> = (
               onClick={() => setSelectedCategory(cat.id)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border flex items-center gap-1.5 cursor-pointer ${
                 isSelected
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
                   : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
               }`}
             >
               <span>{cat.label}</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
                   isSelected ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-500'
                 }`}
               >
@@ -230,10 +230,10 @@ export const OnboardingChecklistCard: React.FC<OnboardingChecklistCardProps> = (
                 whileHover={{ y: -1, scale: 1.005 }}
                 transition={{ duration: 0.15 }}
                 onClick={() => !isToggling && handleToggle(task)}
-                className={`group p-4 sm:p-4.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-4 ${
+                className={`group p-4 sm:p-[18px] rounded-2xl border transition-all cursor-pointer flex items-start gap-4 ${
                   isCompleted
                     ? 'bg-emerald-50/40 border-emerald-200/80 hover:border-emerald-300'
-                    : 'bg-white border-slate-200 hover:border-brand-300 hover:shadow-xs'
+                    : 'bg-white border-slate-200 hover:border-brand-300 hover:shadow-sm'
                 }`}
               >
                 {/* Custom Checkbox */}
@@ -244,7 +244,7 @@ export const OnboardingChecklistCard: React.FC<OnboardingChecklistCardProps> = (
                   aria-label={isCompleted ? `Mark ${task.title} as incomplete` : `Mark ${task.title} as complete`}
                   className={`w-6 h-6 rounded-lg mt-0.5 flex items-center justify-center border-2 transition-all shrink-0 ${
                     isCompleted
-                      ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+                      ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
                       : 'border-slate-300 group-hover:border-brand-500 bg-white text-transparent'
                   }`}
                 >

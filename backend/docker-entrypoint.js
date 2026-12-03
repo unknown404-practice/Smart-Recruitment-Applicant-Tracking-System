@@ -40,55 +40,77 @@ async function runMigrations(pool) {
     return;
   }
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS docker_schema_migrations (
-      filename VARCHAR(255) PRIMARY KEY,
-      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-  `);
+  const client = await pool.connect();
+  const ATS_MIGRATION_LOCK_ID = 849203948;
+  let lockAcquired = false;
 
-  const files = fs
-    .readdirSync(migrationsDir)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
+  try {
+    await client.query('SELECT pg_advisory_lock($1);', [ATS_MIGRATION_LOCK_ID]);
+    lockAcquired = true;
 
-  // If database was initialized by docker-entrypoint-initdb.d without docker_schema_migrations,
-  // detect existing tables and mark pre-existing migrations safely.
-  const appliedRes = await pool.query('SELECT filename FROM docker_schema_migrations;');
-  const appliedSet = new Set(appliedRes.rows.map((r) => r.filename));
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version VARCHAR(255) PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
 
-  if (appliedSet.size === 0) {
-    const usersTableCheck = await pool.query(`SELECT to_regclass('public.users') AS tbl;`);
-    if (usersTableCheck.rows[0]?.tbl) {
-      const passwordColCheck = await pool.query(`
-        SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'password_hash';
-      `);
-      for (const f of files) {
-        if (f === '015_jwt_authentication.sql' && passwordColCheck.rowCount === 0) {
-          continue;
+    const files = fs
+      .readdirSync(migrationsDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
+
+    const appliedRes = await client.query('SELECT version FROM schema_migrations ORDER BY version ASC;');
+    const appliedSet = new Set(appliedRes.rows.map((r) => r.version));
+
+    if (appliedSet.size === 0) {
+      const usersTableCheck = await client.query(`SELECT to_regclass('public.users') AS tbl;`);
+      if (usersTableCheck.rows[0]?.tbl) {
+        const passwordColCheck = await client.query(`
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'password_hash';
+        `);
+        for (const f of files) {
+          if (
+            (f === '015_jwt_authentication.sql' && passwordColCheck.rowCount === 0) ||
+            f === '016_hardening_and_parity.sql'
+          ) {
+            continue;
+          }
+          await client.query(
+            'INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING;',
+            [f]
+          );
+          appliedSet.add(f);
         }
-        await pool.query(
-          'INSERT INTO docker_schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING;',
-          [f]
-        );
-        appliedSet.add(f);
+        console.log('[Docker Entrypoint] Detected existing initialized schema; synced schema_migrations.');
       }
-      console.log('[Docker Entrypoint] Detected existing initialized schema; synced docker_schema_migrations.');
     }
-  }
 
-  for (const file of files) {
-    if (appliedSet.has(file)) {
-      continue;
+    for (const file of files) {
+      if (appliedSet.has(file)) {
+        continue;
+      }
+      const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+      console.log(`[Docker Entrypoint] Applying migration: ${file}`);
+      try {
+        await client.query('BEGIN');
+        await client.query(sql);
+        await client.query(
+          'INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING;',
+          [file]
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      }
     }
-    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-    console.log(`[Docker Entrypoint] Applying migration: ${file}`);
-    await pool.query(sql);
-    await pool.query(
-      'INSERT INTO docker_schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING;',
-      [file]
-    );
+  } finally {
+    if (lockAcquired) {
+      await client.query('SELECT pg_advisory_unlock($1);', [ATS_MIGRATION_LOCK_ID]).catch(() => {});
+    }
+    client.release();
   }
 }
 

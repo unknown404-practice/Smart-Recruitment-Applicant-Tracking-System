@@ -113,7 +113,7 @@ export const PipelineKanbanBoard: React.FC<PipelineKanbanBoardProps> = ({
                   {column.name}
                 </span>
                 <span
-                  className={`text-xs font-bold px-2 py-0.5 rounded-full shadow-2xs ${column.badgeBg}`}
+                  className={`text-xs font-bold px-2 py-0.5 rounded-full shadow-sm ${column.badgeBg}`}
                 >
                   {columnApps.length}
                 </span>

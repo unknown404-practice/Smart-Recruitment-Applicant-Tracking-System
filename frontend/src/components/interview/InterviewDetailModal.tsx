@@ -15,6 +15,7 @@ import {
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { InterviewEvent } from './InterviewTypes';
+import { toSafeHttpUrl } from '../../utils/url';
 
 export interface InterviewDetailModalProps {
   isOpen: boolean;
@@ -143,7 +144,7 @@ export const InterviewDetailModal: React.FC<InterviewDetailModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto" role="presentation">
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -253,15 +254,20 @@ export const InterviewDetailModal: React.FC<InterviewDetailModalProps> = ({
                 >
                   {copiedLink ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                 </button>
-                <a
-                  href={interview.locationOrLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl transition"
-                >
-                  <Video className="w-4 h-4" />
-                  Join
-                </a>
+                {(() => {
+                  const safeUrl = toSafeHttpUrl(interview.locationOrLink);
+                  return safeUrl ? (
+                    <a
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl transition"
+                    >
+                      <Video className="w-4 h-4" />
+                      Join
+                    </a>
+                  ) : null;
+                })()}
               </div>
             </div>
 

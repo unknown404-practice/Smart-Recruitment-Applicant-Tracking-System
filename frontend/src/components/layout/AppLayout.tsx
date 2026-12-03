@@ -57,7 +57,7 @@ export const AppLayout: React.FC = () => {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.2 }}
-                    className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+                    className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
                     onClick={() => setSidebarOpen(false)}
                   />
                   <motion.div

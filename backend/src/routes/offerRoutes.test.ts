@@ -623,7 +623,7 @@ describe('Offer Letter Generator and Issue API (/api/offers)', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.offer.status).toBe('ACCEPTED');
-      expect(res.body.data.applicationStage).toBe('OFFERED');
+      expect(res.body.data.applicationStage).toBe('HIRED');
       expect(mockClientQuery).toHaveBeenCalledWith('COMMIT');
       expect(mockClientRelease).toHaveBeenCalledTimes(1);
     });

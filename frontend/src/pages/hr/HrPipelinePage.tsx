@@ -114,7 +114,7 @@ export const HrPipelinePage: React.FC = () => {
           <button
             onClick={() => fetchPipeline()}
             disabled={loading}
-            className="p-2 text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 shadow-2xs transition"
+            className="p-2 text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 shadow-sm transition"
             title="Refresh Pipeline"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -123,7 +123,7 @@ export const HrPipelinePage: React.FC = () => {
           {/* Activity Feed Shortcut */}
           <Link
             to="/admin?tab=activity"
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:text-brand-600 shadow-2xs transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:text-brand-600 shadow-sm transition"
             title="View Real-Time System Activity Feed"
           >
             <History className="w-3.5 h-3.5 text-brand-600" />
@@ -138,17 +138,17 @@ export const HrPipelinePage: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search name, skill, title..."
-              className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-brand-200 w-52"
+              className="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200 w-52"
             />
           </div>
 
           {/* Job Filter Dropdown */}
-          <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 shadow-2xs">
+          <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 shadow-sm">
             <Briefcase className="w-3.5 h-3.5 text-slate-400" />
             <select
               value={selectedJobFilter}
               onChange={(e) => setSelectedJobFilter(e.target.value)}
-              className="text-xs text-slate-700 font-medium bg-transparent border-none focus:outline-hidden cursor-pointer"
+              className="text-xs text-slate-700 font-medium bg-transparent border-none focus:outline-none cursor-pointer"
             >
               <option value="ALL">All Active Jobs ({applications.length})</option>
               {uniqueJobs.map((job) => (
@@ -172,7 +172,7 @@ export const HrPipelinePage: React.FC = () => {
           onClick={() => setSelectedStageFilter('ALL')}
           className={`px-3 py-1 rounded-lg font-semibold transition shrink-0 ${
             selectedStageFilter === 'ALL'
-              ? 'bg-slate-900 text-white shadow-xs'
+              ? 'bg-slate-900 text-white shadow-sm'
               : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
           }`}
         >
@@ -188,12 +188,12 @@ export const HrPipelinePage: React.FC = () => {
               onClick={() => setSelectedStageFilter(col.id)}
               className={`px-3 py-1 rounded-lg font-semibold transition shrink-0 flex items-center gap-1.5 ${
                 isSelected
-                  ? 'bg-slate-900 text-white shadow-xs'
+                  ? 'bg-slate-900 text-white shadow-sm'
                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
               <span>{col.name}</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${isSelected ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${isSelected ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
                 {count}
               </span>
             </button>

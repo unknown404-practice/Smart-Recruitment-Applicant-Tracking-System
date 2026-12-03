@@ -8,6 +8,7 @@ import {
   updateApplicationStage,
   listApplications,
   getApplicationHistory,
+  withdrawApplication,
   submitApplicationSchema,
   updateApplicationStageSchema,
 } from '../controllers/applicationController';
@@ -76,6 +77,18 @@ router.patch(
   requireRole(['ADMIN', 'HR', 'RECRUITER']),
   validateRequest({ body: updateApplicationStageSchema }),
   updateApplicationStage
+);
+
+router.delete(
+  '/:id/withdraw',
+  requireCandidateRole,
+  withdrawApplication
+);
+
+router.post(
+  '/:id/withdraw',
+  requireCandidateRole,
+  withdrawApplication
 );
 
 export default router;

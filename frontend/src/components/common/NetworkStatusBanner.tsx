@@ -6,16 +6,22 @@ export const NetworkStatusBanner: React.FC = () => {
   const [showRestored, setShowRestored] = useState<boolean>(false);
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
     const handleOnline = () => {
       setIsOnline(true);
       setShowRestored(true);
-      const timer = setTimeout(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
         setShowRestored(false);
       }, 3500);
-      return () => clearTimeout(timer);
     };
 
     const handleOffline = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
       setIsOnline(false);
       setShowRestored(false);
     };
@@ -24,6 +30,7 @@ export const NetworkStatusBanner: React.FC = () => {
     window.addEventListener('offline', handleOffline);
 
     return () => {
+      if (timer) clearTimeout(timer);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
@@ -53,7 +60,7 @@ export const NetworkStatusBanner: React.FC = () => {
       <div className="flex items-center gap-2">
         <WifiOff className="w-4 h-4 shrink-0 text-amber-200" />
         <span>
-          You are currently working offline. Unsaved modifications will synchronize automatically once connectivity is restored.
+          You are currently offline. Reconnect to save or refresh ATS data.
         </span>
       </div>
       <button

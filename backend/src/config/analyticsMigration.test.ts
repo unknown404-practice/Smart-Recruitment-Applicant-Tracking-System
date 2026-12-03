@@ -30,10 +30,13 @@ describe('Database Migration 014: Hiring Analytics Functions & Zero-Division Gua
     expect(content).toContain('RETURNS JSONB');
   });
 
-  it('4. Enforces UTC date boundary normalization and zero-division guards', () => {
+  it('4. Enforces TIMESTAMPTZ comparison (without AT TIME ZONE stripping in 016) and zero-division guards', () => {
     const content = fs.readFileSync(migrationPath, 'utf8');
-    expect(content).toContain("AT TIME ZONE 'UTC'");
+    const hardeningPath = path.resolve(__dirname, '../../../database/migrations/016_hardening_and_parity.sql');
+    const hardeningContent = fs.readFileSync(hardeningPath, 'utf8');
     expect(content).toContain('NULLIF(');
     expect(content).toContain('p_company_id IS NULL');
+    expect(hardeningContent).toContain('a.applied_at >= p_start_date');
+    expect(hardeningContent).not.toContain("AT TIME ZONE 'UTC'");
   });
 });

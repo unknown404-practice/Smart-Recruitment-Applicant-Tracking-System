@@ -12,9 +12,9 @@ describe('Render Production Entrypoint (scripts/render-entrypoint.js)', () => {
   });
 
   describe('resolveSslConfig', () => {
-    it('returns rejectUnauthorized: false when DB_SSL=true', () => {
+    it('returns rejectUnauthorized: true when DB_SSL=true', () => {
       process.env.DB_SSL = 'true';
-      expect(entrypoint.resolveSslConfig()).toEqual({ rejectUnauthorized: false });
+      expect(entrypoint.resolveSslConfig()).toEqual({ rejectUnauthorized: true });
     });
 
     it('returns undefined when DB_SSL=false even if RENDER=true', () => {
@@ -28,14 +28,14 @@ describe('Render Production Entrypoint (scripts/render-entrypoint.js)', () => {
       delete process.env.DB_SSL;
       process.env.RENDER = 'true';
       process.env.DATABASE_URL = 'postgresql://user:pass@dpg-123-a/smart_ats_db';
-      expect(entrypoint.resolveSslConfig()).toEqual({ rejectUnauthorized: false });
+      expect(entrypoint.resolveSslConfig()).toEqual({ rejectUnauthorized: true });
     });
 
     it('auto-enables SSL when DATABASE_URL contains sslmode=require', () => {
       delete process.env.DB_SSL;
       delete process.env.RENDER;
       process.env.DATABASE_URL = 'postgresql://user:pass@host/db?sslmode=require';
-      expect(entrypoint.resolveSslConfig()).toEqual({ rejectUnauthorized: false });
+      expect(entrypoint.resolveSslConfig()).toEqual({ rejectUnauthorized: true });
     });
   });
 

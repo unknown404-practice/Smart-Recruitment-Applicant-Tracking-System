@@ -25,7 +25,7 @@ describe('Cache-Control & ETag Middleware', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('public, max-age=60, stale-while-revalidate=30');
-    expect(res.headers['vary']).toBe('Accept-Encoding, Origin');
+    expect(res.headers['vary']).toBe('Accept-Encoding, Origin, Authorization');
     expect(res.headers['etag']).toBeDefined();
     expect(res.body.message).toBe('public listings data');
   });

@@ -94,7 +94,7 @@ export const HomePage: React.FC = () => {
           <StaggerContainer className="flex flex-col items-center space-y-6">
             <StaggerItem>
               <div className="flex justify-center mb-2">
-                <Logo variant="horizontal" size="xl" className="drop-shadow-xs" />
+                <Logo variant="horizontal" size="xl" className="drop-shadow-sm" />
               </div>
             </StaggerItem>
 
@@ -147,19 +147,19 @@ export const HomePage: React.FC = () => {
                 {/* Metric Summary Bar */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pb-4 border-b border-slate-800/80">
                   <div className="p-3 rounded-lg bg-slate-900/90 border border-slate-800">
-                    <p className="text-2xs text-slate-400 uppercase font-bold tracking-wider">Active Requisitions</p>
+                    <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Active Requisitions</p>
                     <p className="text-lg sm:text-xl font-extrabold text-white mt-0.5">24 Roles</p>
                   </div>
                   <div className="p-3 rounded-lg bg-slate-900/90 border border-slate-800">
-                    <p className="text-2xs text-slate-400 uppercase font-bold tracking-wider">Candidates In Loop</p>
+                    <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Candidates In Loop</p>
                     <p className="text-lg sm:text-xl font-extrabold text-brand-400 mt-0.5">86 In Review</p>
                   </div>
                   <div className="p-3 rounded-lg bg-slate-900/90 border border-slate-800">
-                    <p className="text-2xs text-slate-400 uppercase font-bold tracking-wider">Avg Loop Duration</p>
+                    <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Avg Loop Duration</p>
                     <p className="text-lg sm:text-xl font-extrabold text-emerald-400 mt-0.5">14.2 Days</p>
                   </div>
                   <div className="p-3 rounded-lg bg-slate-900/90 border border-slate-800">
-                    <p className="text-2xs text-slate-400 uppercase font-bold tracking-wider">Audit Integrity</p>
+                    <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Audit Integrity</p>
                     <p className="text-lg sm:text-xl font-extrabold text-purple-400 mt-0.5">100% Verified</p>
                   </div>
                 </div>
@@ -172,12 +172,12 @@ export const HomePage: React.FC = () => {
                       <span className="font-bold text-slate-200 flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-blue-400" /> Screening
                       </span>
-                      <span className="px-2 py-0.5 rounded text-2xs font-semibold bg-slate-800 text-slate-400">12</span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-400">12</span>
                     </div>
                     <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800/90 space-y-1">
                       <p className="text-xs font-semibold text-slate-200">Alex Morgan</p>
-                      <p className="text-2xs text-slate-400">Senior Full Stack Engineer</p>
-                      <div className="flex items-center justify-between pt-1 text-2xs text-slate-500">
+                      <p className="text-[10px] text-slate-400">Senior Full Stack Engineer</p>
+                      <div className="flex items-center justify-between pt-1 text-[10px] text-slate-500">
                         <span>Match: 96%</span>
                         <span className="text-emerald-400 font-medium">Ready for Loop</span>
                       </div>
@@ -190,12 +190,12 @@ export const HomePage: React.FC = () => {
                       <span className="font-bold text-slate-200 flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-purple-400" /> Technical Loops
                       </span>
-                      <span className="px-2 py-0.5 rounded text-2xs font-semibold bg-slate-800 text-slate-400">6</span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-400">6</span>
                     </div>
                     <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800/90 space-y-1">
                       <p className="text-xs font-semibold text-slate-200">Elena Rostova</p>
-                      <p className="text-2xs text-slate-400">Principal Product Designer</p>
-                      <div className="flex items-center justify-between pt-1 text-2xs text-slate-500">
+                      <p className="text-[10px] text-slate-400">Principal Product Designer</p>
+                      <div className="flex items-center justify-between pt-1 text-[10px] text-slate-500">
                         <span>Round 3 of 4</span>
                         <span className="text-purple-400 font-medium">Scorecard 4.9/5</span>
                       </div>
@@ -208,12 +208,12 @@ export const HomePage: React.FC = () => {
                       <span className="font-bold text-slate-200 flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-emerald-400" /> Offer & Onboarding
                       </span>
-                      <span className="px-2 py-0.5 rounded text-2xs font-semibold bg-slate-800 text-slate-400">4</span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-400">4</span>
                     </div>
                     <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800/90 space-y-1">
                       <p className="text-xs font-semibold text-slate-200">Marcus Vance</p>
-                      <p className="text-2xs text-slate-400">Lead Cloud Architect</p>
-                      <div className="flex items-center justify-between pt-1 text-2xs text-slate-500">
+                      <p className="text-[10px] text-slate-400">Lead Cloud Architect</p>
+                      <div className="flex items-center justify-between pt-1 text-[10px] text-slate-500">
                         <span>SHA-256 Signed</span>
                         <span className="text-emerald-400 font-medium">Awaiting Signature</span>
                       </div>
@@ -244,7 +244,7 @@ export const HomePage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {/* Pillar 1 */}
-          <div className="p-8 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-4">
+          <div className="p-8 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-4">
             <div className="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
               <Users className="w-6 h-6" />
             </div>
@@ -255,7 +255,7 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Pillar 2 */}
-          <div className="p-8 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-4">
+          <div className="p-8 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-4">
             <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
               <Calendar className="w-6 h-6" />
             </div>
@@ -266,7 +266,7 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Pillar 3 */}
-          <div className="p-8 rounded-2xl bg-white border border-slate-200/90 shadow-xs space-y-4">
+          <div className="p-8 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-4">
             <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <FileCheck className="w-6 h-6" />
             </div>

@@ -72,23 +72,8 @@ export const useCandidateProfile = () => {
     } catch (err: any) {
       const msg = err.response?.data?.error?.message || err.message || 'Failed to load candidate profile';
       setError(msg);
-      // Fallback demo profile for local preview
-      setProfile({
-        id: 'cp-demo-0001',
-        user_id: 'usr-demo-0001',
-        full_name: 'Demo Candidate',
-        email: 'candidate@ats.local',
-        headline: 'Full-Stack Software Engineer',
-        summary: 'Experienced developer specializing in React, Node.js, and high-reliability systems.',
-        skills: ['TypeScript', 'React', 'Node.js', 'PostgreSQL', 'Docker'],
-        experience_years: 4.5,
-        current_company: 'Acme Systems',
-        linkedin_url: 'https://linkedin.com/in/demo-candidate',
-        github_url: 'https://github.com/demo-candidate',
-        portfolio_url: 'https://demo-candidate.dev',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
+      setProfile(null);
+      setResume(null);
     } finally {
       setLoading(false);
     }

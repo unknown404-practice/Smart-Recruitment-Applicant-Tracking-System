@@ -62,7 +62,7 @@ export const OfferAcceptanceModal: React.FC<OfferAcceptanceModalProps> = ({
     <Modal isOpen={isOpen} onClose={onClose} title="Accept Formal Employment Offer" size="lg">
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Banner summary */}
-        <div className="bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-200/80 rounded-2xl p-4.5 flex items-start gap-3.5">
+        <div className="bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-200/80 rounded-2xl p-[18px] flex items-start gap-3.5">
           <div className="p-2 rounded-xl bg-emerald-600 text-white shrink-0 mt-0.5">
             <CheckCircle2 className="w-5 h-5" />
           </div>
@@ -104,7 +104,7 @@ export const OfferAcceptanceModal: React.FC<OfferAcceptanceModalProps> = ({
               setHasAgreed(e.target.checked);
               if (e.target.checked) setErrorMessage(null);
             }}
-            className="w-4.5 h-4.5 mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
+            className="w-[18px] h-[18px] mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
           />
           <label htmlFor="offer-terms-checkbox" className="text-xs font-medium text-slate-800 cursor-pointer select-none">
             <span className="font-bold text-slate-900">I accept the terms and conditions of this employment offer</span> and authorize the company to begin my onboarding workflow.

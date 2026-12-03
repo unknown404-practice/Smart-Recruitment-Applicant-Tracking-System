@@ -19,7 +19,7 @@ export const Footer: React.FC = () => {
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-medium pt-1">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>All Systems Operational</span>
+              <span>Cloud Recruitment Workspace</span>
             </div>
           </div>
 
@@ -82,9 +82,9 @@ export const Footer: React.FC = () => {
               <span>Enterprise Grade Security</span>
             </span>
             <span className="text-slate-600">•</span>
-            <span>GDPR Ready</span>
+            <span>RBAC &amp; JWT Auth</span>
             <span className="text-slate-600">•</span>
-            <span>AES-256 Protected</span>
+            <span>SHA-256 Offer Snapshots</span>
           </div>
         </div>
       </div>

@@ -435,7 +435,7 @@ export async function getApplicationById(req: Request, res: Response): Promise<v
         const userRes = await query('SELECT company_id FROM users WHERE firebase_uid = $1 LIMIT 1;', [firebaseUid]);
         adminCompanyId = userRes.rows[0]?.company_id || null;
       }
-      if (adminCompanyId && appRecord.job_company_id && adminCompanyId !== appRecord.job_company_id) {
+      if (!adminCompanyId || !appRecord.job_company_id || adminCompanyId !== appRecord.job_company_id) {
         res.status(403).json({
           success: false,
           error: {
@@ -737,8 +737,8 @@ export async function listApplications(req: Request, res: Response): Promise<voi
     const values: any[] = [];
     let paramIndex = 1;
 
-    // Multi-tenant check: HR or RECRUITER can only query jobs from their company (strict fail-closed)
-    if (actor.role === 'HR' || actor.role === 'RECRUITER') {
+    // Multi-tenant check: HR, RECRUITER, or ADMIN (non-SUPER_ADMIN) must have an assigned company
+    if (actor.role === 'HR' || actor.role === 'RECRUITER' || actor.role === 'ADMIN') {
       if (!actor.company_id) {
         res.status(403).json({
           success: false,
@@ -746,9 +746,6 @@ export async function listApplications(req: Request, res: Response): Promise<voi
         });
         return;
       }
-      conditions.push(`j.company_id = $${paramIndex++}`);
-      values.push(actor.company_id);
-    } else if (actor.role === 'ADMIN' && actor.company_id) {
       conditions.push(`j.company_id = $${paramIndex++}`);
       values.push(actor.company_id);
     }
@@ -1020,8 +1017,12 @@ export async function getApplicationHistory(req: Request, res: Response): Promis
         return;
       }
     } else if (isAdmin) {
-      const adminCompanyId = req.user?.companyId;
-      if (adminCompanyId && appRecord.job_company_id && adminCompanyId !== appRecord.job_company_id) {
+      let adminCompanyId = req.user?.companyId;
+      if (!adminCompanyId && firebaseUid) {
+        const adminUserRes = await query(`SELECT company_id FROM users WHERE firebase_uid = $1 LIMIT 1;`, [firebaseUid]);
+        adminCompanyId = adminUserRes.rows[0]?.company_id || null;
+      }
+      if (!adminCompanyId || !appRecord.job_company_id || adminCompanyId !== appRecord.job_company_id) {
         res.status(403).json({
           success: false,
           error: {
@@ -1085,6 +1086,108 @@ export async function getApplicationHistory(req: Request, res: Response): Promis
         details: process.env.NODE_ENV !== 'production' ? error.message : undefined,
       },
     });
+  }
+}
+
+/**
+ * DELETE/POST /api/applications/:id/withdraw
+ * Allows a candidate owner to withdraw an active application (blocks HIRED/REJECTED/WITHDRAWN) (FE-06).
+ */
+export async function withdrawApplication(req: Request, res: Response): Promise<void> {
+  const { id } = req.params;
+  const callerUid = req.user?.uid;
+
+  if (!callerUid) {
+    res.status(401).json({ success: false, error: { message: 'Authentication required', statusCode: 401 } });
+    return;
+  }
+  if (!UUID_REGEX.test(id)) {
+    res.status(400).json({ success: false, error: { message: 'Invalid application UUID format', statusCode: 400 } });
+    return;
+  }
+
+  const client = await getClient();
+  let inTransaction = false;
+
+  try {
+    await client.query('BEGIN');
+    inTransaction = true;
+
+    const appRes = await client.query(
+      `SELECT a.id, a.current_stage, cp.user_id, u.firebase_uid
+       FROM applications a
+       JOIN candidate_profiles cp ON a.candidate_id = cp.id
+       JOIN users u ON cp.user_id = u.id
+       WHERE a.id = $1
+       FOR UPDATE OF a;`,
+      [id]
+    );
+
+    if (appRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      res.status(404).json({ success: false, error: { message: 'Application not found', statusCode: 404 } });
+      return;
+    }
+
+    const row = appRes.rows[0];
+    if (row.firebase_uid !== callerUid) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      res.status(403).json({
+        success: false,
+        error: { message: 'Forbidden: You can only withdraw your own application', statusCode: 403 },
+      });
+      return;
+    }
+
+    if (['HIRED', 'REJECTED', 'WITHDRAWN'].includes(row.current_stage)) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      res.status(400).json({
+        success: false,
+        error: { message: `Cannot withdraw application in ${row.current_stage} stage`, statusCode: 400 },
+      });
+      return;
+    }
+
+    const reason =
+      typeof req.body?.reason === 'string' && req.body.reason.trim().length > 0
+        ? req.body.reason.trim()
+        : 'Withdrawn by candidate';
+
+    await client.query(
+      `UPDATE applications SET current_stage = 'WITHDRAWN', updated_at = NOW() WHERE id = $1;`,
+      [id]
+    );
+
+    await client.query(
+      `INSERT INTO application_stage_history (application_id, from_stage, to_stage, changed_by, reason)
+       VALUES ($1, $2, 'WITHDRAWN', $3, $4);`,
+      [id, row.current_stage, row.user_id, reason]
+    );
+
+    await client.query('COMMIT');
+    inTransaction = false;
+
+    res.status(200).json({
+      success: true,
+      message: 'Application withdrawn successfully',
+      data: { id, currentStage: 'WITHDRAWN', current_stage: 'WITHDRAWN' },
+    });
+  } catch (error: any) {
+    if (inTransaction) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {}
+    }
+    console.error('[Withdraw Application Error]', error);
+    res.status(500).json({
+      success: false,
+      error: { message: 'Failed to withdraw application', statusCode: 500 },
+    });
+  } finally {
+    client.release();
   }
 }
 

@@ -6,6 +6,15 @@ dotenv.config();
 /**
  * PostgreSQL Connection Pool Configuration
  */
+function resolvePoolSslConfig(sslEnabled: boolean) {
+  if (!sslEnabled) return undefined;
+  const ca = process.env.DB_SSL_CA
+    ? process.env.DB_SSL_CA.replace(/\\n/g, '\n')
+    : undefined;
+  const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false';
+  return ca ? { rejectUnauthorized, ca } : { rejectUnauthorized };
+}
+
 const shouldUseDatabaseUrlSsl =
   process.env.DB_SSL === 'true' ||
   (process.env.DB_SSL !== 'false' &&
@@ -18,7 +27,7 @@ const shouldUseDatabaseUrlSsl =
 const poolConfig = process.env.DATABASE_URL
   ? {
       connectionString: process.env.DATABASE_URL,
-      ssl: shouldUseDatabaseUrlSsl ? { rejectUnauthorized: false } : undefined,
+      ssl: resolvePoolSslConfig(shouldUseDatabaseUrlSsl),
       max: Number(process.env.DB_POOL_MAX) || 10,
       min: Number(process.env.DB_POOL_MIN) || 2,
       connectionTimeoutMillis: Number(process.env.DB_CONNECTION_TIMEOUT_MS) || 5000,
@@ -34,7 +43,7 @@ const poolConfig = process.env.DATABASE_URL
       min: Number(process.env.DB_POOL_MIN) || 2,
       connectionTimeoutMillis: Number(process.env.DB_CONNECTION_TIMEOUT_MS) || 5000,
       idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS) || 30000,
-      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      ssl: resolvePoolSslConfig(process.env.DB_SSL === 'true'),
     };
 
 export const pool = new Pool(poolConfig);
