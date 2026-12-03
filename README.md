@@ -20,6 +20,19 @@
 
 ---
 
+## Live Cloud Deployment
+
+| Service | Platform | Live Endpoint | Status |
+| :--- | :--- | :--- | :--- |
+| **Frontend Application (React + Vite)** | Vercel | [https://smart-recruitment-applicant-trackin.vercel.app](https://smart-recruitment-applicant-trackin.vercel.app) | Live |
+| **Backend REST API (Express + TypeScript)** | Render | [https://smart-recruitment-applicant-tracking.onrender.com](https://smart-recruitment-applicant-tracking.onrender.com) | Live |
+| **API Health & DB Probe** | Render + Neon | [https://smart-recruitment-applicant-tracking.onrender.com/api/health](https://smart-recruitment-applicant-tracking.onrender.com/api/health) | Healthy |
+| **Managed Database (PostgreSQL 15)** | Neon | Serverless Cloud PostgreSQL (`AWS US East 2`) | Connected |
+
+> **Note:** The backend runs on Render's free tier; the very first request after 15 minutes of inactivity may take ~20–30 seconds while the instance wakes up.
+
+---
+
 ## Table of Contents
 
 1. [Overview](#1-overview)
