@@ -1,10 +1,30 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { Pool } = require('pg');
 require('dotenv').config();
 
-const { hashPassword } = require('../dist/services/passwordService');
+function resolveHashPassword() {
+  try {
+    return require('../dist/services/passwordService').hashPassword;
+  } catch {
+    try {
+      return require('../src/services/passwordService').hashPassword;
+    } catch {
+      return (password) =>
+        new Promise((resolve, reject) => {
+          const salt = crypto.randomBytes(16).toString('hex');
+          crypto.scrypt(password, salt, 64, { N: 16384, r: 8, p: 1 }, (err, derivedKey) => {
+            if (err) return reject(err);
+            resolve(`scrypt:${salt}:${derivedKey.toString('hex')}`);
+          });
+        });
+    }
+  }
+}
+
+const hashPassword = resolveHashPassword();
 
 const MIGRATION_LOCK_ID = 849203948;
 
