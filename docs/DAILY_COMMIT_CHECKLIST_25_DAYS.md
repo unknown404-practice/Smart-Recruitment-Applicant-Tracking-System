@@ -498,3 +498,12 @@
 * **5. Leader / DevOps Engineer (`devops` & `main`):**
   * *Task:* Export full Jest/Supertest + Playwright test coverage report (`docs/test-evidence.md`), verify clean main branch, and tag `v1.0.0`.
   * *Commit:* `ci(release): publish final test coverage evidence and tag release v1.0.0`
+
+---
+
+## Post-Release Hardening & Production Verification Status (Completed)
+
+* [x] **Database Migrations `016` & `017`:** Unified migration tracking, fixed analytics `TIMESTAMPTZ` and activity feed SQL functions, and persisted candidate `seeking_status`.
+* [x] **Security & Multi-Tenant Hardening:** Enforced HS256 JWT + `scrypt` authentication, live `token_version` / `is_active` session checks, strict org-scoping across `adminController`, PostgreSQL TLS validation, and production 500 error sanitization.
+* [x] **Frontend Auth & Portal Parity:** Shipped `/accept-invite` and `/login?resetToken=...` flows, isolated `/candidate/*` and `/hr/activity`, removed demo fallbacks, and standardized on Tailwind 3.4 utilities.
+* [x] **Zero-Warning CI & Live Cloud Deployment:** Enforced `--max-warnings=0` ESLint in backend & frontend, unmocked Playwright E2E CI against PostgreSQL 15, and verified live Vercel, Render, and Neon deployments.
