@@ -98,11 +98,11 @@ export const OFFER_TEMPLATES: Record<OfferTemplateId, OfferTemplateDefinition> =
     tagline: 'Standard permanent corporate offer with competitive salary and comprehensive benefits.',
     description: 'Designed for standard salaried engineering, product, and business hires with annual performance targets and standard equity vesting.',
     introClause:
-      'We are delighted to extend to you an offer of employment at Smart ATS Inc. We believe your exceptional skills and track record make you an ideal fit for our team as we scale our intelligent talent platform.',
+      'We are delighted to extend to you an offer of employment at Smart Systems Corporation. We believe your exceptional skills and track record make you an ideal fit for our team as we scale our intelligent talent platform.',
     dutiesClause:
       'In this position, you will be expected to devote your full business time and best efforts to the performance of your duties, collaborating closely with your cross-functional team members.',
     termsClause:
-      'Employment with Smart ATS Inc. is for no specified period and constitutes at-will employment. You are free to terminate your employment at any time, for any reason, with or without cause, and the Company reserves the same right.',
+      'Employment with Smart Systems Corporation is for no specified period and constitutes at-will employment. You are free to terminate your employment at any time, for any reason, with or without cause, and the Company reserves the same right.',
     contingencyClause:
       'This offer is contingent upon satisfactory completion of background verification, reference checks, and verification of your legal authorization to work in the designated territory.',
   },
@@ -114,7 +114,7 @@ export const OFFER_TEMPLATES: Record<OfferTemplateId, OfferTemplateDefinition> =
     tagline: 'Flexible engineering agreement including home office tech stipend, IP covenants, and equity.',
     description: 'Optimized for software and platform engineers with home office allowance, flexible core collaboration hours, and digital asset security policies.',
     introClause:
-      'We are thrilled to offer you an engineering position with Smart ATS Inc. We pride ourselves on delivering world-class software through autonomy, excellence, and collaborative engineering culture.',
+      'We are thrilled to offer you an engineering position with Smart Systems Corporation. We pride ourselves on delivering world-class software through autonomy, excellence, and collaborative engineering culture.',
     dutiesClause:
       'You will design, build, and maintain core platform services, observing core collaboration hours while maintaining autonomous productivity.',
     termsClause:
@@ -130,7 +130,7 @@ export const OFFER_TEMPLATES: Record<OfferTemplateId, OfferTemplateDefinition> =
     tagline: 'Structured fixed-term internship or contract with dedicated mentorship and milestone review.',
     description: 'Suitable for university interns and fixed-term contractors with stipend/rate, dedicated mentorship, and conversion eligibility.',
     introClause:
-      'Smart ATS Inc. is excited to offer you a position in our University Talent & Fixed-Term Engineering Program. We are committed to fostering growth through hands-on system building.',
+      'Smart Systems Corporation is excited to offer you a position in our University Talent & Fixed-Term Engineering Program. We are committed to fostering growth through hands-on system building.',
     dutiesClause:
       'You will be paired with a dedicated Senior Engineering Lead and participate in real-world product sprints, architectural reviews, and milestone showcases.',
     termsClause:

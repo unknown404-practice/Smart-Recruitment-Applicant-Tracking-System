@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { CandidateOffer } from '../../services/onboardingService';
 import { Button } from '../ui/Button';
@@ -16,6 +16,7 @@ import {
   Sparkles,
   ShieldCheck,
   Eye,
+  Printer,
 } from 'lucide-react';
 import { OfferAcceptanceModal } from './OfferAcceptanceModal';
 import { OfferDeclineModal } from './OfferDeclineModal';
@@ -38,6 +39,12 @@ export const CandidateOfferReviewCard: React.FC<CandidateOfferReviewCardProps> =
   const [isAcceptModalOpen, setIsAcceptModalOpen] = useState(false);
   const [isDeclineModalOpen, setIsDeclineModalOpen] = useState(false);
   const [isDocumentPreviewOpen, setIsDocumentPreviewOpen] = useState(false);
+  const offerIframeRef = useRef<HTMLIFrameElement>(null);
+
+  const handlePrintOfferLetter = () => {
+    offerIframeRef.current?.contentWindow?.focus();
+    offerIframeRef.current?.contentWindow?.print();
+  };
 
   const status = offer.status || 'ISSUED';
 
@@ -244,8 +251,9 @@ export const CandidateOfferReviewCard: React.FC<CandidateOfferReviewCardProps> =
           <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-inner">
             {offer.offerLetterHtml || (offer as any).offer_letter_html ? (
               <iframe
+                ref={offerIframeRef}
                 title="Formal Employment Offer Letter"
-                sandbox=""
+                sandbox="allow-modals"
                 srcDoc={offer.offerLetterHtml || (offer as any).offer_letter_html || ''}
                 className="w-full h-[60vh] border-0 bg-white"
               />
@@ -256,7 +264,18 @@ export const CandidateOfferReviewCard: React.FC<CandidateOfferReviewCardProps> =
               </div>
             )}
           </div>
-          <div className="flex justify-end pt-2">
+          <div className="flex justify-end gap-2.5 pt-2">
+            {(offer.offerLetterHtml || (offer as any).offer_letter_html) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handlePrintOfferLetter}
+                className="inline-flex items-center gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print / Save PDF
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setIsDocumentPreviewOpen(false)}>
               Close Document
             </Button>

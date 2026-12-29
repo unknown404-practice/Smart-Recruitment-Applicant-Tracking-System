@@ -44,3 +44,47 @@
     @apply w-full max-w-container mx-auto px-4 sm:px-6 lg:px-8;
   }
 }
+
+/* ==========================================================================
+   Formal Offer Letter Print / PDF Isolation
+   Ensures window.print() outputs ONLY the clean multi-page offer document
+   without app navigation, modal backdrops, toolbars, or scrollbars.
+   ========================================================================== */
+@page {
+  size: letter;
+  margin: 14mm 16mm;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body:has(#offer-print-portal) > *:not(#offer-print-portal) {
+    display: none !important;
+  }
+
+  #offer-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
