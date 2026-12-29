@@ -96,7 +96,7 @@ describe('Candidate Offer Ownership & Multi-Tenant Security Auditing (Floor 19)'
     accepted_at: null,
     declined_at: null,
     expired_at: null,
-    expires_at: '2026-12-15T23:59:59.000Z',
+    expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
     created_by: 'hr-user-id-1',
     created_at: '2026-11-15T09:00:00.000Z',
     updated_at: '2026-11-15T10:00:00.000Z',
